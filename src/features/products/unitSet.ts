@@ -479,6 +479,36 @@ export function countInOptions(
   return biggestFirst(units.filter((unit, index) => units.findIndex((other) => unitKey(other) === unitKey(unit)) === index))
 }
 
+/**
+ * The hero's "= 14 bags + 51 points + 0.5 kg" (owner, 2026-12-03): the balance in the units it's counted in, biggest
+ * first, each taking as many whole ones as fit, and what's left in the stock unit. Only units bigger than the stock
+ * unit - a cup under a kg would turn "0.5 kg" into "2 cups + 0.1 kg". At most `maxUnits` units, so the line stays one
+ * or two short lines on a phone; past that, the rest is in the stock unit. Units that come to none are left out.
+ *
+ * @returns the whole units and what's left in the stock unit, or null when no bigger unit fits even once - the
+ *     figure already says it.
+ */
+export function countedBreakdown(
+  baseQuantity: number,
+  units: UnitOption[],
+  maxUnits = 2,
+): { parts: { unit: UnitOption; count: number }[]; left: number } | null {
+  if (!Number.isFinite(baseQuantity) || baseQuantity <= 0) return null
+  let left = baseQuantity
+  const parts: { unit: UnitOption; count: number }[] = []
+  for (const unit of biggestFirst(units)) {
+    if (parts.length >= maxUnits) break
+    if (unit.isStockUnit || !(unit.factorToStockUnit > 1)) continue
+    // A hair over, so 77 kg / 1.5 reads 51 and not 50.999...; never rounds up a whole one that isn't there.
+    const count = Math.floor(left / unit.factorToStockUnit + 1e-9)
+    if (count <= 0) continue
+    parts.push({ unit, count })
+    left = roundHalfUp(left - count * unit.factorToStockUnit, 3)
+  }
+  if (parts.length === 0) return null
+  return { parts, left }
+}
+
 /** Units as a shelf is counted, biggest first: bag, kg, derica, cup. */
 export function biggestFirst(units: UnitOption[]): UnitOption[] {
   return [...units].sort((a, b) => b.factorToStockUnit - a.factorToStockUnit)

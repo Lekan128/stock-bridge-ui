@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { ArrowRight, PackageCheck, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { OrderStatusBadge } from '@/components/OrderStatusBadge'
@@ -11,17 +11,18 @@ import {
   formatNumber,
   formatQuantity,
   formatQuantityEcho,
-  packRemainderPhrase,
+  pluraliseUnitNoun,
   stockUnitWord,
   unitNoun,
 } from '@/features/products/unitCopy'
 import {
-  defaultUnitOption,
+  countedBreakdown,
+  countInOptions,
   fromBaseQuantity,
-  packRemainder,
   productsOwnUnits,
   resolveUnitSymbol,
   stockUnitLabel,
+  unitKey,
   unitOptionsForProduct,
 } from '@/features/products/unitSet'
 
@@ -115,42 +116,35 @@ export function StockBreakdownPanel({ product, incoming, actions, lastMovement, 
   const unitSymbol = resolveUnitSymbol(product.unitOfMeasure, unitOfMeasureOptions)
 
   /**
-   * "1,600 kg" also stated as "= 20 bags", once per pack this product is configured with.
-   *
-   * Only whole packs are worth saying: 19.6 bags is not a sentence anyone wants, and a part-pack
-   * is exactly the case where the stock unit is the honest answer. So a figure that does not
-   * divide evenly is left as the stock unit alone rather than rounded into a number that would
-   * then disagree with the shelf.
+   * The headline reading in the units this product is counted in - "14 bags + 51 points + 0.5 kg" for 1,337 kg
+   * (owner, 2026-12-03; was the default pack alone, "14 bags + 77 kg"). Mixed units round nothing, so the line says
+   * exactly what is there and cannot disagree with the shelf.
    */
-  /**
-   * The headline reading, in the pack this product is actually bought and sold in —
-   * "2 bags + 20 kg" for 180 kg against an 80 kg bag.
-   *
-   * <h2>Why this exists beside the whole-pack list below</h2>
-   * That list prints a pack equivalent only when the balance divides evenly, on the reasoning
-   * that "19.6 bags" would disagree with the shelf. Right about rounding, but it means the most
-   * common balance — a few full bags and a part one — falls back to the stock unit alone, which
-   * is the reading the panel exists to improve on. A mixed radix rounds nothing, so it says
-   * exactly what is there and cannot disagree with anything.
-   *
-   * <h2>Only the DEFAULT pack</h2>
-   * Once a product has both an 80 kg and a 100 kg bag, one line per pack would read as a
-   * contradiction — "2 bags + 20 kg" beside "1 bag + 80 kg", both true, both saying "bags". One
-   * headline reading against the pack the product is configured with, and the whole-pack
-   * equivalents below keep their per-pack labels, which already carry the size.
-   */
-  const defaultPack = defaultUnitOption(productsOwnUnits(productUnits))
-  const onHandInPacks = packRemainderPhrase(
-    packRemainder(product.quantityOnHand, defaultPack),
-    defaultPack,
-    unitLabel,
+  // The units it's counted in (owner, 2026-12-03), biggest first, each as many whole ones as fit, the rest in the
+  // stock unit: "14 bags + 51 points + 0.5 kg". No units ticked: its pack and its usual unit, as a count opens.
+  const counted = countedBreakdown(product.quantityOnHand, countInOptions(product, productUnits))
+  const countedKeys = new Set((counted?.parts ?? []).map((part) => unitKey(part.unit)))
+  const countedLine = counted && (
+    <>
+      ={' '}
+      {[
+        ...counted.parts.map((part) => `${formatNumber(part.count)} ${pluraliseUnitNoun(unitNoun(part.unit), part.count)}`),
+        ...(counted.left > 0 ? [`${formatNumber(counted.left)} ${unitLabel}`] : []),
+      ].map((text, index) => (
+        // Each part whole on one line; a narrow screen wraps between parts, never inside "51 points".
+        <Fragment key={text}>
+          {index > 0 && ' '}
+          <span className="whitespace-nowrap">{index > 0 ? `+ ${text}` : text}</span>
+        </Fragment>
+      ))}
+    </>
   )
 
   const packEquivalents = productsOwnUnits(productUnits)
     .filter((option) => option.isPack && option.factorToStockUnit > 0)
-    // The default pack is stated above in its mixed form; repeating it here as "= 2 bags" would
-    // print the same fact twice, and the two would disagree whenever there is a remainder.
-    .filter((option) => onHandInPacks == null || option.code !== defaultPack?.code)
+    // A unit already in the line above would print the same fact twice, and the two would disagree
+    // whenever there is a remainder.
+    .filter((option) => !countedKeys.has(unitKey(option)))
     .map((option) => ({ code: option.code, inPacks: fromBaseQuantity(product.quantityOnHand, option), option }))
     .filter((line) => Number.isInteger(line.inPacks) && line.inPacks > 0)
     // `formatQuantityEcho` rather than a hand-built `= ${...}`: the same two characters now open
@@ -160,8 +154,10 @@ export function StockBreakdownPanel({ product, incoming, actions, lastMovement, 
 
   return (
     <div className="rounded-lg border border-neutral-200 bg-white p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* The buttons sit beside the figures only where there's room for both (xl); narrower, beside them squeezed
+          each column to a few letters and the text ran into the next (owner, 2026-12-03), so they go underneath. */}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="grid min-w-0 flex-1 grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <p className="text-sm text-neutral-500">On hand {where ? where : '— usable now'}</p>
             {/* The hero figure (plan §2: "the number is the hero"), the same component as every
@@ -176,11 +172,17 @@ export function StockBreakdownPanel({ product, incoming, actions, lastMovement, 
                 size="lg"
                 productId={product.id}
                 pack={
-                  onHandInPacks || packEquivalents.length > 0
-                    ? [onHandInPacks && `= ${onHandInPacks}`, ...packEquivalents.map((line) => line.text)]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : null
+                  countedLine || packEquivalents.length > 0 ? (
+                    <>
+                      {countedLine}
+                      {packEquivalents.map((line, index) => (
+                        <Fragment key={line.code}>
+                          {(countedLine || index > 0) && ' '}
+                          <span className="whitespace-nowrap">{countedLine || index > 0 ? `· ${line.text}` : line.text}</span>
+                        </Fragment>
+                      ))}
+                    </>
+                  ) : null
                 }
               />
             </div>
@@ -254,7 +256,7 @@ export function StockBreakdownPanel({ product, incoming, actions, lastMovement, 
           )}
         </div>
 
-        {actions && <div className="hidden flex-wrap gap-2 sm:shrink-0 md:flex">{actions}</div>}
+        {actions && <div className="hidden flex-wrap gap-2 md:flex xl:shrink-0">{actions}</div>}
       </div>
 
       {hasIncoming && (
