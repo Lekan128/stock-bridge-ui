@@ -1,0 +1,323 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Button, buttonClassName } from '@/components/Button'
+import { Logo } from '@/components/Logo'
+import { Spinner } from '@/components/Spinner'
+import { useAuth } from '@/auth/useAuth'
+import { DEMO } from '@/marketing/demo'
+import { track } from '@/marketing/analytics'
+import {
+  TURNSTILE_SITE_KEY,
+  setVisitorDemoMark,
+  tryDemoApi,
+  visitorDemoMark,
+  formatMinutes,
+  type DemoState,
+} from '@/features/tryDemo/tryDemoApi'
+
+/** How often the waiting page asks whether the demo is ready (owner, 2026-12-03: 3 seconds was too often). */
+const POLL_MS = 10_000
+
+declare global {
+  interface Window {
+    turnstile?: {
+      render: (element: HTMLElement, options: Record<string, unknown>) => string
+      reset: (id?: string) => void
+      remove: (id?: string) => void
+    }
+  }
+}
+
+const ENDED: Record<string, string> = {
+  VISITOR: 'You ended your demo, and everything in it has been cleared.',
+  IDLE: 'Your demo ended because it wasn’t used for a while, and everything in it has been cleared.',
+  DAY: 'Demos last a day at most, so yours has ended and everything in it has been cleared.',
+  LEFT: 'You left before your demo was ready.',
+  GONE: 'Your demo has ended.',
+}
+
+/**
+ * `/try` - "Try the demo" (TRY_THE_DEMO_PLAN.md, version 1). No signup: a quick person check, then the visitor is
+ * signed in as the owner of a demo restaurant of their own. If none is ready they wait here, with the app's video to
+ * watch, and the demo opens by itself. Going back to their own demo needs no check.
+ */
+export function TryDemoPage() {
+  const { isAuthenticated, isBootstrapping, client, adoptTenantSession, logout } = useAuth()
+  const navigate = useNavigate()
+  const [state, setState] = useState<DemoState | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(null)
+  const [starting, setStarting] = useState(false)
+  const waitingSince = useRef<number | null>(null)
+  const [idleMinutes, setIdleMinutes] = useState<number | null>(null)
+
+  useEffect(() => {
+    tryDemoApi
+      .info()
+      .then((info) => setIdleMinutes(info.idleMinutes))
+      .catch(() => {
+        // Only for the words below.
+      })
+  }, [])
+
+  const mark = visitorDemoMark()
+  const inOwnDemo = isAuthenticated && mark != null && client?.id === mark.clientId
+  const signedInElsewhere = isAuthenticated && !inOwnDemo
+
+  useEffect(() => {
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex'
+    document.head.appendChild(robots)
+    document.title = 'Try the demo · Procurepaddy'
+    return () => robots.remove()
+  }, [])
+
+  /** Signed in: into the demo. */
+  const enter = useCallback(
+    (next: DemoState) => {
+      if (!next.session) return
+      if (waitingSince.current != null) {
+        track('demo_waited', { seconds: Math.round((Date.now() - waitingSince.current) / 1000) })
+        waitingSince.current = null
+      }
+      const claims = JSON.parse(atob(next.session.tokens.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+      setVisitorDemoMark({ clientId: claims.clientId, idleMinutes: next.idleMinutes ?? 120 })
+      // The demo opens on all branches, with no "Which branch are you at?" first (owner, 2026-12-03: "They don't
+      // have to select the branch they just open to all branches"). The same answer BranchQuestion would store.
+      try {
+        localStorage.setItem(`pp.working-branch.${next.session.user.id}`, 'ALL')
+      } catch {
+        // No storage: the question is asked, as for anyone.
+      }
+      adoptTenantSession(next.session)
+      navigate('/app', { replace: true })
+    },
+    [adoptTenantSession, navigate],
+  )
+
+  const show = useCallback(
+    (next: DemoState) => {
+      setState(next)
+      if (next.state === 'IN') enter(next)
+      if (next.state === 'WAITING' && waitingSince.current == null) waitingSince.current = Date.now()
+    },
+    [enter],
+  )
+
+  // Where this browser's demo stands: in one, waiting, ended, or none yet.
+  useEffect(() => {
+    if (isBootstrapping || signedInElsewhere) return
+    if (inOwnDemo) {
+      navigate('/app', { replace: true })
+      return
+    }
+    tryDemoApi
+      .status()
+      .then(show)
+      .catch((err: Error) => setError(err.message))
+  }, [isBootstrapping, signedInElsewhere, inOwnDemo, navigate, show])
+
+  // Waiting: ask every few seconds; the demo opens by itself.
+  useEffect(() => {
+    if (state?.state !== 'WAITING') return
+    const timer = window.setInterval(() => {
+      tryDemoApi
+        .status()
+        .then(show)
+        .catch(() => {
+          // A missed answer: the next one will do.
+        })
+    }, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [state?.state, show])
+
+  async function start() {
+    setStarting(true)
+    setError(null)
+    try {
+      const next = await tryDemoApi.start(token)
+      track('demo_started', { waiting: next.state === 'WAITING' })
+      show(next)
+    } catch (err) {
+      setError((err as Error).message)
+      // A token works once: a refused start needs a fresh check.
+      setToken(null)
+      window.turnstile?.reset()
+    } finally {
+      setStarting(false)
+    }
+  }
+
+  async function signOutAndContinue() {
+    await logout()
+    setVisitorDemoMark(null)
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-50">
+      <header className="border-b border-neutral-200 bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
+          <a href="/" aria-label="Procurepaddy home">
+            <Logo />
+          </a>
+          <a href="/signup" className="text-sm font-medium text-primary-600 hover:underline">
+            Start my own free
+          </a>
+        </div>
+      </header>
+      <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10 sm:px-6">
+        {signedInElsewhere ? (
+          <section className="flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-6">
+            <h1 className="text-xl font-semibold text-neutral-900">You’re signed in to {client?.name ?? 'your company'}</h1>
+            <p className="text-neutral-700">Opening the demo signs you out of it on this browser.</p>
+            <div className="flex flex-wrap gap-3">
+              <Button variant="action" onClick={() => void signOutAndContinue()}>
+                Sign out and open the demo
+              </Button>
+              <Link to="/app" className={buttonClassName('secondary')}>
+                Stay in {client?.name ?? 'my company'}
+              </Link>
+            </div>
+          </section>
+        ) : state == null && error == null ? (
+          <div className="flex justify-center py-16">
+            <Spinner size={28} />
+          </div>
+        ) : state?.state === 'WAITING' ? (
+          <Waiting state={state} />
+        ) : state?.state === 'IN' ? (
+          <div className="flex justify-center py-16">
+            <Spinner size={28} />
+          </div>
+        ) : (
+          <section className="flex flex-col gap-5 rounded-lg border border-neutral-200 bg-white p-6">
+            {state?.state === 'ENDED' ? (
+              <>
+                <h1 className="text-xl font-semibold text-neutral-900">Your demo has ended</h1>
+                <p className="text-neutral-700">{ENDED[state.endedHow ?? 'GONE'] ?? ENDED.GONE}</p>
+              </>
+            ) : (
+              <>
+                <h1 className="text-2xl font-semibold text-neutral-900">Try Procurepaddy, no signup</h1>
+                <p className="text-neutral-700">
+                  You get a demo restaurant of your own, with 90 days of stock, sales, suppliers and staff. Look around and
+                  try anything. It’s only yours, and it clears {idleMinutes == null ? 'once you stop using it' : `${formatMinutes(idleMinutes)} after you stop using it`}.
+                </p>
+              </>
+            )}
+            <TurnstileCheck onToken={setToken} />
+            {error && (
+              <p role="alert" className="text-sm text-danger-700">
+                {error}
+              </p>
+            )}
+            <div>
+              <Button variant="action" loading={starting} disabled={token == null} onClick={() => void start()}>
+                {state?.state === 'ENDED' ? 'Open a fresh demo' : 'Open my demo'}
+              </Button>
+            </div>
+          </section>
+        )}
+      </main>
+    </div>
+  )
+}
+
+/** Cloudflare's check, loaded on this page only so the landing page stays light. */
+function TurnstileCheck({ onToken }: { onToken: (token: string | null) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return
+    let widget: string | undefined
+    let cancelled = false
+    function render() {
+      if (cancelled || !box.current || !window.turnstile) return
+      widget = window.turnstile.render(box.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: 'demo_start',
+        callback: (token: string) => onToken(token),
+        'expired-callback': () => onToken(null),
+        'error-callback': () => {
+          onToken(null)
+          setFailed(true)
+        },
+      })
+    }
+    if (window.turnstile) {
+      render()
+    } else {
+      const existing = document.querySelector<HTMLScriptElement>('script[data-turnstile]')
+      const script = existing ?? document.createElement('script')
+      if (!existing) {
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+        script.async = true
+        script.dataset.turnstile = 'true'
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', render)
+      script.addEventListener('error', () => setFailed(true))
+    }
+    return () => {
+      cancelled = true
+      if (widget) window.turnstile?.remove(widget)
+    }
+  }, [onToken])
+
+  if (!TURNSTILE_SITE_KEY) {
+    return <p className="text-sm text-neutral-600">The demo isn’t open on this site yet.</p>
+  }
+  return (
+    <div>
+      <div ref={box} />
+      {failed && (
+        <p className="mt-2 text-sm text-danger-700">The check didn’t load. Reload the page to try again.</p>
+      )}
+    </div>
+  )
+}
+
+function Waiting({ state }: { state: DemoState }) {
+  return (
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-6">
+        <div className="flex items-center gap-3">
+          <Spinner size={20} />
+          <h1 className="text-xl font-semibold text-neutral-900">
+            {state.busy
+              ? 'Lots of people are trying it right now'
+              : `Getting your demo restaurant ready${state.readyInMinutes ? `, about ${state.readyInMinutes} min` : ''}`}
+          </h1>
+        </div>
+        <p className="text-neutral-700">
+          {state.busy
+            ? 'You’re in line, and yours opens by itself as soon as one is free.'
+            : 'It opens by itself when it’s ready. You can watch the app at work in the meantime.'}
+          {state.position != null && state.position > 1 && ` ${state.position - 1} ahead of you.`}
+        </p>
+        {state.progress && <p className="text-sm text-neutral-500">Now: {state.progress}</p>}
+      </div>
+      <video
+        className="mx-auto max-h-[70vh] rounded-lg border border-neutral-200 bg-black"
+        src={DEMO.src}
+        poster={DEMO.poster}
+        width={DEMO.width}
+        height={DEMO.height}
+        controls
+        muted
+        playsInline
+      />
+      <div className="rounded-lg border border-neutral-200 bg-white p-6">
+        <h2 className="font-semibold text-neutral-900">Things to try in your demo</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-neutral-700">
+          <li>Record today’s delivery and watch the stock go up</li>
+          <li>Ring up a table’s bill at the till and see the ingredients go down</li>
+          <li>Count the store and see what’s short</li>
+          <li>Order from a supplier, or compare two suppliers’ prices</li>
+        </ul>
+      </div>
+    </section>
+  )
+}
