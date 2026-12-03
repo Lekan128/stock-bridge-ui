@@ -49,7 +49,7 @@ const PERIOD_WORDS: Partial<Record<DateRange['preset'], string>> = {
   thisQuarter: 'this quarter',
 }
 
-const UNIT_WORDS: Record<string, string> = { KG: 'kg', G: 'g', LITER: 'L', LITRE: 'L', ML: 'ml', PIECE: '' }
+const UNIT_WORDS: Record<string, string> = { KG: 'kg', G: 'g', LITER: 'L', LITRE: 'L', ML: 'ml', CL: 'cl', PIECE: '' }
 const amount = (value: number, unit?: string) => {
   const word = unit ? (UNIT_WORDS[unit] ?? unit.toLowerCase()) : ''
   return `${formatNumber(value)}${word ? ` ${word}` : ''}`

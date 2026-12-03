@@ -10,7 +10,7 @@ import { OtherBranchesList } from '@/features/branches/OtherBranchesList'
 import { AreaBreakdown } from '@/features/branches/AreaBreakdown'
 import { hasAreas } from '@/features/branches/areas'
 import { Archive, ArchiveRestore, ArrowLeft, ArrowLeftRight, FileText, MessageSquarePlus, Minus, Pencil, Plus, ShoppingBag, Truck } from 'lucide-react'
-import { formatNumber } from '@/features/products/unitCopy'
+import { formatNumber, pluraliseUnitNoun } from '@/features/products/unitCopy'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth'
 import { PERMISSIONS } from '@/auth/permissions'
@@ -661,6 +661,22 @@ export function ProductDetailPage() {
                     </span>
                   ) : (
                     <span className="text-neutral-500">—</span>
+                  )}
+                  {/* How many of each unit the stock on hand makes (owner, 2026-12-03): "Piece = 50 ml" alone left
+                      them to work out 8,100 ÷ 50. Whole units, with what is left over in the stock unit. */}
+                  {(product.measures ?? []).some((measure) => !measure.hidden && measure.size > 0) && product.quantityOnHand > 0 && (
+                    <span className="block text-xs text-neutral-500" data-product-measures-on-hand>
+                      On hand:{' '}
+                      {(product.measures ?? [])
+                        .filter((measure) => !measure.hidden && measure.size > 0)
+                        .map((measure) => {
+                          const whole = Math.floor(product.quantityOnHand / measure.size + 1e-9)
+                          const left = Math.round((product.quantityOnHand - whole * measure.size) * 1000) / 1000
+                          const name = pluraliseUnitNoun(measure.name.toLowerCase(), whole)
+                          return `${formatNumber(whole)} ${name}${left > 0 ? ` + ${formatNumber(left)} ${stockUnitText}` : ''}`
+                        })
+                        .join(' · ')}
+                    </span>
                   )}
                   {product.usedInUnit && (
                     <span className="block text-xs text-neutral-500">
