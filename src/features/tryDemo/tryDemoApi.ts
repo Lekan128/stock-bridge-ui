@@ -104,6 +104,23 @@ export const tryDemoApi = {
   end: () => api.post<{ ended: boolean }>('/api/demo/end').then((r) => r.data),
   /** The visitor did something (at most once a minute): keeps the demo from ending as unused. */
   seen: () => api.post('/api/demo/seen').then(() => undefined),
+  /** "Try it as" (version 2): the demo restaurant's people, owner first. */
+  people: () => api.get<DemoPerson[]>('/api/demo/people').then((r) => r.data),
+  /** Signed in as that person of this demo, no password (checked on the server). */
+  switchTo: (userId: string) => api.post<TenantLoginResponse>('/api/demo/switch', { userId }).then((r) => r.data),
+}
+
+/** One of the demo restaurant's people, by role first (owner, 2026-12-04). */
+export interface DemoPerson {
+  userId: string
+  role: string
+  /** "All branches" for the owner, else the branches they work at. */
+  where?: string
+  /** What they can do, in one line. */
+  can: string
+  name: string
+  /** The person the visitor is using the app as now. */
+  current: boolean
 }
 
 /** "2 hours", "45 minutes", "1 hour 30 minutes". */

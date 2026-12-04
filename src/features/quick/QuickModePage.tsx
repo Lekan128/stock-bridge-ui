@@ -77,6 +77,7 @@ import { CANCEL_ALONE_FOR_MS } from '@/features/selling/sale/cancelReasons'
 import { useAuth } from '@/auth/useAuth'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useToast } from '@/components/useToast'
+import { DemoBar } from '@/features/tryDemo/DemoBar'
 
 
 /**
@@ -339,6 +340,8 @@ export function QuickModePage() {
       aria-labelledby="quick-mode-title"
       className="fixed inset-0 z-[45] flex flex-col bg-white text-neutral-900"
     >
+      {/* In a visitor's demo, "Try it as" and "End demo" stay in reach here too; nothing outside a demo. */}
+      <DemoBar inQuickMode />
       <header className="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3">
         <button
           type="button"
