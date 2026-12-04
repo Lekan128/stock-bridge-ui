@@ -86,6 +86,11 @@ export interface ClientSignupRequest {
   phone?: string
   /** The landing page's setup request this signup follows (`/signup?setup=`). */
   setupRequestId?: string
+  /**
+   * This browser's visitor-demo key, if it has tried the demo (TRY_THE_DEMO_PLAN.md, version 3): the demo is deleted
+   * once the company is made, and the team sees "Tried the demo" in First week.
+   */
+  demoBrowserKey?: string
   /** Honeypot: always empty from a person (the field is hidden). Anything here is refused. */
   website?: string
 }

@@ -1,3 +1,4 @@
+import { DemoBar } from '@/features/tryDemo/DemoBar'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BranchProvider } from '@/features/branches/BranchProvider'
 import { BranchQuestion } from '@/features/branches/BranchQuestion'
@@ -73,6 +74,8 @@ export function AppLayout() {
           route is open. It renders null for verified users, so this costs an unaffected user
           nothing. Its own shrink-0 keeps it from being squeezed by the scroll area beneath it.
         */}
+        {/* A visitor's own demo from "Try the demo" (TRY_THE_DEMO_PLAN.md): End demo, Start my own free. */}
+        <DemoBar />
         <SupportSessionBanner />
         <EmailVerificationBanner />
         <IosInstallHint />

@@ -350,6 +350,17 @@ const AdminSellingHealthPage = lazy(() =>
     default: m.AdminSellingHealthPage,
   })),
 )
+// Try the demo's companies: ready, in use, and how long one lasts unused (TRY_THE_DEMO_PLAN.md).
+const AdminVisitorDemosPage = lazy(() =>
+  import('@/features/admin/visitorDemos/AdminVisitorDemosPage').then((m) => ({
+    default: m.AdminVisitorDemosPage,
+  })),
+)
+const TryDemoPage = lazy(() =>
+  import('@/features/tryDemo/TryDemoPage').then((m) => ({
+    default: m.TryDemoPage,
+  })),
+)
 const AdminFirstWeekPage = lazy(() =>
   import('@/features/admin/firstWeek/AdminFirstWeekPage').then((m) => ({
     default: m.AdminFirstWeekPage,
@@ -590,7 +601,7 @@ export function AppRoutes() {
         <Route
           path="/signup"
           element={
-            <RedirectIfAuthenticated>
+            <RedirectIfAuthenticated allowVisitorDemo>
               <SignupPage />
             </RedirectIfAuthenticated>
           }
@@ -616,6 +627,10 @@ export function AppRoutes() {
         {/* A supplier opening a purchase order (PURCHASE_ORDER_PLAN.md section 3.5). Public and
           outside every layout on purpose: no login, no navigation, one column for a phone. The
           long random token in the path is the access check. */}
+        {/* Try the demo (TRY_THE_DEMO_PLAN.md): a visitor's own demo restaurant, no signup. Not behind
+          RedirectIfAuthenticated: it handles a signed-in browser itself (back into its own demo, or asks before
+          signing out of a real company). /demo is the "Watch it work" video page. */}
+        <Route path="/try" element={<TryDemoPage />} />
         <Route path="/o/:token" element={<PublicPurchaseOrderPage />} />
         <Route path="/q/:token" element={<PublicPriceRequestPage />} />
 
@@ -1244,6 +1259,7 @@ export function AppRoutes() {
               page, waiting for a WhatsApp reply. Speed to lead is the whole point of the screen. */}
           <Route path="setup-requests" element={<AdminSetupRequestsPage />} />
           <Route path="first-week" element={<AdminFirstWeekPage />} />
+          <Route path="visitor-demos" element={<AdminVisitorDemosPage />} />
           <Route path="tenants/:id" element={<AdminTenantDetailPage />} />
           {/* ProcurePal's own staff accounts — the one tenant a super admin may write. Every
             other tenant's users are read-only, on the Users section of the tenant detail page,

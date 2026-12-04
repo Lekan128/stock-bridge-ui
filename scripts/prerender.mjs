@@ -126,6 +126,7 @@ Disallow: /app
 Disallow: /admin
 Disallow: /login
 Disallow: /signup
+Disallow: /try
 Disallow: /verify-email
 Disallow: /marketplace/cart
 Disallow: /marketplace/checkout

@@ -6,6 +6,12 @@
 /** The first day the offer is closed: paid plans start. Matches the API's app.founding.ends-on. */
 export const OFFER_ENDS_ON = '2027-02-01'
 
+/**
+ * The offer to someone who has tried the app (owner, 2026-12-04, replacing the 12 free months): the demo's card says
+ * it. Change it here and every place that states it changes with it.
+ */
+export const FIRST_MONTH_FREE = 'Your first month is free. No card needed.'
+
 export const REGULAR_PRICE = 10_000
 export const FOUNDING_PRICE = 5_000
 
