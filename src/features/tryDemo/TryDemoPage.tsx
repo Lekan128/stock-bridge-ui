@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { MessageCircle } from 'lucide-react'
 import { Button, buttonClassName } from '@/components/Button'
 import { Logo } from '@/components/Logo'
 import { Spinner } from '@/components/Spinner'
 import { useAuth } from '@/auth/useAuth'
 import { DEMO } from '@/marketing/demo'
 import { track } from '@/marketing/analytics'
+import { WHATSAPP_NUMBER, whatsAppUs } from '@/marketing/site'
 import {
   TURNSTILE_SITE_KEY,
   setVisitorDemoMark,
@@ -34,7 +36,11 @@ const ENDED: Record<string, string> = {
   DAY: 'Demos last a day at most, so yours has ended and everything in it has been cleared.',
   LEFT: 'You left before your demo was ready.',
   GONE: 'Your demo has ended.',
+  SIGNED_UP: 'You made your own company, so your demo has been cleared.',
 }
+
+/** Typed for them in WhatsApp when they'd rather not wait (version 3); they can change it before sending. */
+const WAITING_MESSAGE = 'Hi Procurepaddy, I was waiting for the demo. Can you show me how it works for my business?'
 
 /**
  * `/try` - "Try the demo" (TRY_THE_DEMO_PLAN.md, version 1). No signup: a quick person check, then the visitor is
@@ -298,6 +304,29 @@ function Waiting({ state }: { state: DemoState }) {
           {state.position != null && state.position > 1 && ` ${state.position - 1} ahead of you.`}
         </p>
         {state.progress && <p className="text-sm text-neutral-500">Now: {state.progress}</p>}
+        {/* Version 3 (owner, 2026-12-04): don't lose them to the wait. A chat with the team, from the start; the demo
+            still opens here if they stay. The number is written out too: some in-app browsers can't open the link. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-neutral-200 pt-4">
+          <div className="min-w-60 flex-1">
+            <h2 className="font-semibold text-neutral-900">Don’t want to wait?</h2>
+            <p className="text-sm text-neutral-700">
+              Chat with us on WhatsApp: we’ll show you round and answer your questions.
+            </p>
+            <p className="mt-1 text-sm text-neutral-600">
+              Or message <span className="whitespace-nowrap font-medium text-neutral-800">{WHATSAPP_NUMBER}</span>
+            </p>
+          </div>
+          <a
+            href={whatsAppUs(WAITING_MESSAGE)}
+            target="_blank"
+            rel="noopener"
+            onClick={() => track('demo_whatsapp_clicked', { busy: state.busy === true })}
+            className={buttonClassName('primary')}
+          >
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            Chat on WhatsApp
+          </a>
+        </div>
       </div>
       <video
         className="mx-auto max-h-[70vh] rounded-lg border border-neutral-200 bg-black"

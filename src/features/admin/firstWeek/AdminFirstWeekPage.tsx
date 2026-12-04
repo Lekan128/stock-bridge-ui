@@ -234,6 +234,7 @@ function ShopRow({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-neutral-900">{shop.name}</h2>
             {shop.founding && <Badge variant="info">Founding</Badge>}
+            {shop.triedDemo && <Badge variant="info">Tried the demo</Badge>}
             {shop.activated ? (
               <Badge variant="success">Activated</Badge>
             ) : hoursLeft > 0 ? (

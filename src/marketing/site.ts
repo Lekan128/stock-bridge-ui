@@ -7,8 +7,23 @@
 /** The canonical origin. Set SITE_URL at build time for staging; production is the default. */
 export const DEFAULT_SITE_URL = 'https://procurepaddy.com'
 
-export const WHATSAPP_NUMBER = '+234 818 410 3312'
-export const WHATSAPP_URL = 'https://wa.me/2348184103312'
+/**
+ * The team's WhatsApp, in one place (owner, 2026-12-04): every "WhatsApp us" on the site and in the app reads it. Set
+ * VITE_WHATSAPP_NUMBER at build time (Netlify) to change it everywhere; written any way, e.g. "+234 818 410 3312".
+ */
+const WHATSAPP_RAW = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.trim() || '+234 818 410 3312'
+const WHATSAPP_DIGITS = WHATSAPP_RAW.replace(/\D/g, '')
+
+/** As people read it: "+234 818 410 3312". */
+export const WHATSAPP_NUMBER = WHATSAPP_DIGITS.length === 13 && WHATSAPP_DIGITS.startsWith('234')
+  ? `+234 ${WHATSAPP_DIGITS.slice(3, 6)} ${WHATSAPP_DIGITS.slice(6, 9)} ${WHATSAPP_DIGITS.slice(9)}`
+  : WHATSAPP_RAW
+export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_DIGITS}`
+
+/** A chat with the team with a message already typed; the visitor can change it before sending. */
+export function whatsAppUs(text: string): string {
+  return `${WHATSAPP_URL}?text=${encodeURIComponent(text)}`
+}
 
 export interface PageMeta {
   /** The path, e.g. `/` or `/pricing`. */

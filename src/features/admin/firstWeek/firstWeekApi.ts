@@ -34,6 +34,8 @@ export interface FirstWeekShop {
   /** Kind → when it was sent. */
   messages: Partial<Record<MessageKind, string>>
   supportAccess?: 'ON' | 'OFF'
+  /** Tried the visitor demo on the same browser before signing up (TRY_THE_DEMO_PLAN.md, version 3). */
+  triedDemo: boolean
 }
 
 export interface FirstWeekReport {

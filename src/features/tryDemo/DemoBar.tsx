@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronUp, MonitorPlay } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { track } from '@/marketing/analytics'
-import { deleteAllDrafts } from '@/features/drafts/draftStore'
-import { getOutboxState, processOutbox, stopOutbox } from '@/features/outbox/outboxStore'
+import { getOutboxState, processOutbox } from '@/features/outbox/outboxStore'
+import { DemoNudge } from '@/features/tryDemo/DemoNudge'
+import { clearFromThisBrowser } from '@/features/tryDemo/leaveDemo'
 import {
   formatMinutes,
-  setVisitorDemoMark,
   tryDemoApi,
   visitorDemoMark,
   type DemoPerson,
@@ -20,11 +20,11 @@ const SEEN_EVERY_MS = 60_000
 /**
  * The bar across the top of a visitor's demo (TRY_THE_DEMO_PLAN.md): whose demo this is, how long it lasts unused,
  * "Try it as" (version 2: use the app as any of the restaurant's people), "Start my own free" and "End demo". Ending
- * asks once and the people open, both in place under the bar (no popup).
+ * asks once and the people open, both in place under the bar (no popup). Version 3 adds the once-per-demo card
+ * (DemoNudge), and signup opens in a new tab.
  */
 export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
   const { client, logout, replaceTenantSession } = useAuth()
-  const navigate = useNavigate()
   const { pathname } = useLocation()
   const [confirming, setConfirming] = useState(false)
   const [ending, setEnding] = useState(false)
@@ -121,14 +121,6 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
     }
   }
 
-  /** Signup is for someone signed out: this browser leaves the demo (it stays theirs, /try opens it again). */
-  async function startOwn() {
-    track('demo_signup_clicked')
-    navigate('/try', { replace: true })
-    await logout()
-    window.location.assign('/signup')
-  }
-
   const roleCount = (role: string) => people?.filter((person) => person.role === role).length ?? 0
   const label = (person: DemoPerson) => (roleCount(person.role) > 1 && person.where ? `${person.role}, ${person.where}` : person.role)
 
@@ -182,13 +174,17 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
                 {peopleOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => void startOwn()}
+            {/* A new tab: the demo stays open while they sign up. Their own company replaces it on this browser when the
+                account is made, and the demo is deleted (TRY_THE_DEMO_PLAN.md, version 3). */}
+            <a
+              href="/signup?from=demo"
+              target="_blank"
+              rel="noopener"
+              onClick={() => track('demo_signup_clicked', { from: 'bar' })}
               className="rounded-md bg-action px-3 py-1 font-medium text-white hover:bg-action-hover focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
             >
               Start my own free
-            </button>
+            </a>
             <button
               type="button"
               onClick={() => setConfirming(true)}
@@ -262,6 +258,8 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
           </ul>
         </div>
       )}
+      {/* Counts what they do in quick mode too; drawn only outside it, where it covers nothing they work on. */}
+      <DemoNudge clientId={mark.clientId} visible={!inQuickMode && !confirming} />
     </div>
   )
 }
@@ -292,18 +290,4 @@ async function sendWaitingChanges(): Promise<number> {
     await new Promise((resolve) => window.setTimeout(resolve, 300))
   }
   return getOutboxState().ops.length
-}
-
-/** Nothing of the demo stays in this browser: changes waiting to send, drafts, the on-device copies. */
-async function clearFromThisBrowser(clientId: string): Promise<void> {
-  setVisitorDemoMark(null)
-  await Promise.all([stopOutbox({ deleteData: true }), deleteAllDrafts()]).catch(() => undefined)
-  try {
-    const databases = (await indexedDB.databases?.()) ?? []
-    for (const database of databases) {
-      if (database.name?.includes(clientId)) indexedDB.deleteDatabase(database.name)
-    }
-  } catch {
-    // Browsers without databases(): the copies are deleted with the session on sign-out.
-  }
 }

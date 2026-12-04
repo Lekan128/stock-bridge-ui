@@ -103,7 +103,7 @@ export function AdminVisitorDemosPage() {
         <h2 className="mt-3 font-semibold text-neutral-900">Last 30 days</h2>
         <p className="mt-1 text-sm text-neutral-700">
           {summary.last30Days.opened} opened · {summary.last30Days.waited} waited for one ·{' '}
-          {summary.last30Days.leftWaiting} left while waiting
+          {summary.last30Days.leftWaiting} left while waiting · {summary.last30Days.signedUp} made their own company
           {summary.last30Days.averageMinutes != null && ` · about ${summary.last30Days.averageMinutes} min in a demo`}
         </p>
         <p className="mt-1 text-xs text-neutral-500">

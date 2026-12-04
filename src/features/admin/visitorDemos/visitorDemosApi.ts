@@ -19,7 +19,7 @@ export interface VisitorDemosSummary {
   endedToday: number
   averageMinutesToday?: number
   /** Kept after the visit records are deleted (a day after each visit ends). */
-  last30Days: { opened: number; waited: number; leftWaiting: number; averageMinutes?: number }
+  last30Days: { opened: number; waited: number; leftWaiting: number; signedUp: number; averageMinutes?: number }
   fillStep?: string
   changes: { oldMinutes: number; newMinutes: number; by?: string; at: string }[]
 }

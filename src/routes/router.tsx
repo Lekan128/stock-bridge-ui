@@ -601,7 +601,7 @@ export function AppRoutes() {
         <Route
           path="/signup"
           element={
-            <RedirectIfAuthenticated>
+            <RedirectIfAuthenticated allowVisitorDemo>
               <SignupPage />
             </RedirectIfAuthenticated>
           }

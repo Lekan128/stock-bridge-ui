@@ -23,7 +23,7 @@ export interface DemoState {
   progress?: string
   /** Every demo is taken right now. */
   busy?: boolean
-  /** VISITOR, IDLE, DAY, LEFT, GONE - when it has ended. */
+  /** VISITOR, IDLE, DAY, LEFT, GONE, SIGNED_UP - when it has ended. */
   endedHow?: string
 }
 
@@ -41,6 +41,15 @@ export function browserKey(): string {
   } catch {
     // No storage: a key for this page only. Asking again from a new page starts a new demo.
     return `${crypto.randomUUID()}-${crypto.randomUUID()}`
+  }
+}
+
+/** This browser's demo key if it has ever asked for a demo; never makes one (signup sends it, version 3). */
+export function existingBrowserKey(): string | undefined {
+  try {
+    return localStorage.getItem(BROWSER_KEY) ?? undefined
+  } catch {
+    return undefined
   }
 }
 
