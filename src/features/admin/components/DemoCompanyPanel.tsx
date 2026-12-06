@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { Info, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
 import { superAdminApiClient } from '@/features/admin/api/superAdminApi'
@@ -171,6 +171,21 @@ export function DemoCompanyPanel({ client, onChanged, onReset }: DemoCompanyPane
             Prospects share this company. Nothing leaves it: no emails to suppliers, no orders, no payments. People
             can change only the users they added themselves.
           </p>
+          {client.demoFilledByOlderVersion === true ? (
+            // Its screens follow every deploy; the sample data stays as it was filled (owner, 2026-12-06).
+            <p className="mt-2 flex items-start gap-2 text-sm text-neutral-800">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+              <span>
+                Its sample data is from an older version of the app
+                {client.demoFilledAt ? ` (filled ${new Date(client.demoFilledAt).toLocaleDateString()})` : ''}. Reset to
+                bring it up to date.
+              </span>
+            </p>
+          ) : client.demoFilledByOlderVersion === false && client.demoFilledAt ? (
+            <p className="mt-2 text-sm text-neutral-600">
+              Filled {new Date(client.demoFilledAt).toLocaleString()} by this version of the app.
+            </p>
+          ) : null}
         </div>
         {confirming === null && !running && (
           <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => open('reset')}>
@@ -189,7 +204,10 @@ export function DemoCompanyPanel({ client, onChanged, onReset }: DemoCompanyPane
               orders to suppliers.
             </li>
             <li>Comes back with 90 days of a busy kitchen, ending today.</li>
-            <li>Kept: everyone&apos;s login and password, roles, and which branch each person works at.</li>
+            <li>
+              Kept: everyone&apos;s login and password, which branch each person works at, and roles you added. The
+              demo&apos;s own roles get this version&apos;s rights.
+            </li>
           </ul>
           {confirmField}
           {error && <p className="mt-2 text-sm text-danger-700">{error}</p>}
