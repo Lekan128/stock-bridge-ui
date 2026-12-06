@@ -119,7 +119,7 @@ export function ExpectedDeliveriesPage() {
         </div>
         {canCreate && (
           <div className="flex flex-wrap gap-2">
-            <Link to="/app/purchase-orders/new" className={buttonClassName('action')}>
+            <Link to="/app/purchase-orders/new" data-tour="po-new" className={buttonClassName('action')}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {text.new}
             </Link>
@@ -161,6 +161,7 @@ export function ExpectedDeliveriesPage() {
               key={chip.view}
               type="button"
               aria-pressed={on}
+              data-tour={on ? undefined : `po-view-${chip.view}`}
               onClick={() => choose(chip.view)}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none ${
                 on ? 'border-primary-100 bg-primary-100 font-semibold text-primary-900' : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
@@ -262,7 +263,7 @@ function OrderRow({
       <div className="row-span-2 flex flex-col items-end gap-1.5">
         <StatusPill status={status} />
         {status === 'toApprove' && canSend && (
-          <Link to={href} aria-label={text.approveLabel(name)} className={buttonClassName('secondary')}>
+          <Link to={href} data-tour={`po-check-${order.id}`} aria-label={text.approveLabel(name)} className={buttonClassName('secondary')}>
             {text.openToApprove}
           </Link>
         )}
@@ -272,7 +273,12 @@ function OrderRow({
           </Link>
         )}
         {canManage && order.receivable && !['notSent', 'changed', 'toApprove', 'changeAsked'].includes(status) && (
-          <Link to={`/app/products/receive?expected=${order.id}`} aria-label={text.receiveLabel(name)} className={buttonClassName('secondary')}>
+          <Link
+            to={`/app/products/receive?expected=${order.id}`}
+            data-tour={`po-receive-${order.id}`}
+            aria-label={text.receiveLabel(name)}
+            className={buttonClassName('secondary')}
+          >
             {text.receive}
           </Link>
         )}

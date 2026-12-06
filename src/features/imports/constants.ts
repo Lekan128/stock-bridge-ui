@@ -51,7 +51,7 @@ export const MOBILE_BREAKPOINT_QUERY = '(max-width: 767px)'
  * Until then this list IS the dropdown — the descriptor lookup beside it can never answer for a
  * stock-in session, which is the only kind that asks a PRODUCT question at all. So it has to be
  * the backend's complete `UnitOfMeasure` BASE set and not a shortened one: an incomplete list
- * here is not a cosmetic gap, it is a unit the user cannot choose. All ten are below, codes
+ * here is not a cosmetic gap, it is a unit the user cannot choose. All eleven are below, codes
  * verbatim from the enum. Labels keep the British spellings the rest of this product uses.
  */
 export const FALLBACK_BASE_UNITS = [
@@ -61,6 +61,7 @@ export const FALLBACK_BASE_UNITS = [
   { value: 'KG', label: 'Kilogram (kg)' },
   { value: 'T', label: 'Metric tonne (t)' },
   { value: 'ML', label: 'Millilitre (ml)' },
+  { value: 'CL', label: 'Centilitre (cl)' },
   { value: 'LITER', label: 'Litre (L)' },
   { value: 'MM', label: 'Millimetre (mm)' },
   { value: 'CM', label: 'Centimetre (cm)' },

@@ -55,6 +55,7 @@ export function OverflowMenu({ items, label = 'More actions', align = 'right', s
         ref={buttonRef}
         type="button"
         aria-label={label}
+        data-tour={`menu-${tourName(label)}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -106,6 +107,7 @@ export function OverflowMenu({ items, label = 'More actions', align = 'right', s
                 itemRefs.current[index] = element
               }}
               type="button"
+              data-tour={`menuitem-${tourName(item.label)}`}
               role="menuitem"
               disabled={item.disabled}
               tabIndex={-1}
@@ -125,4 +127,9 @@ export function OverflowMenu({ items, label = 'More actions', align = 'right', s
       )}
     </div>
   )
+}
+
+/** "More inventory actions" -> "more-inventory-actions": the name the demo's guide finds a menu or item by. */
+function tourName(label: string) {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 }

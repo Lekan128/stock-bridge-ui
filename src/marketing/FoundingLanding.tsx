@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { MarketingFooter, MarketingHeader } from '@/marketing/components'
 import { DEMO_MINUTES } from '@/marketing/demo'
+import { TRY_DEMO } from '@/marketing/config'
 import { ShopResults } from '@/marketing/ShopResults'
 import { ContourLines } from '@/components/brand/ContourLines'
 import { FAQ } from '@/marketing/faq'
@@ -119,6 +120,11 @@ export function FoundingLanding({ variant = 'home' }: { variant?: 'home' | 'foun
               </p>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <Cta place="hero" />
+                {TRY_DEMO && (
+                  <a href="/try" className="text-base font-semibold text-primary-600 hover:underline">
+                    Try the demo, no signup
+                  </a>
+                )}
                 <a href="/demo" className="text-base font-medium text-primary-700 hover:underline">
                   Watch it work ({DEMO_MINUTES})
                 </a>
@@ -241,6 +247,11 @@ export function FoundingLanding({ variant = 'home' }: { variant?: 'home' | 'foun
             </ul>
             <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-3">
               <Cta place="proof" onNavy />
+              {TRY_DEMO && (
+                <a href="/try" className="text-base font-semibold text-primary-600 hover:underline">
+                  Try the demo, no signup
+                </a>
+              )}
               <a href="/demo" className="text-base font-semibold text-white underline">
                 Watch it work ({DEMO_MINUTES})
               </a>

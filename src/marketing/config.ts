@@ -16,3 +16,6 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\
 /** PostHog (EU), from LAUNCH_MATERIALS.md §4. Unset: events are not sent anywhere. */
 export const POSTHOG_KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined
 export const POSTHOG_HOST = (import.meta.env.VITE_POSTHOG_HOST as string | undefined) ?? 'https://eu.i.posthog.com'
+
+/** "Try the demo" (TRY_THE_DEMO_PLAN.md): shown only on builds that have a Cloudflare Turnstile site key. */
+export const TRY_DEMO = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY)

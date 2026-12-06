@@ -12,6 +12,7 @@ import { formatNumber } from '@/features/products/unitCopy'
 import { formatMoney } from '@/features/selling/money'
 import { openingUnit, unitsFor, usualPrice } from '@/features/selling/sale/saleLine'
 import type { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
+import { useBranchPrices } from '@/features/selling/branchPrices'
 
 type Basket = ReturnType<typeof useSaleBasket>
 
@@ -44,6 +45,7 @@ export function SaleProductGrid({
   /** A table's bill (V99): everything the branch sells, whichever area makes or keeps it. */
   wholeBranch?: boolean
 }) {
+  const branchPrices = useBranchPrices()
   const { user } = useAuth()
   const canView = user?.type === 'tenant' && user.permissions.includes(PERMISSIONS.VIEW_PRODUCTS)
   const [tab, setTab] = useState<Tab>('all')
@@ -116,7 +118,7 @@ export function SaleProductGrid({
   ]
 
   return (
-    <section aria-label="Products" className="flex min-w-0 flex-col gap-2">
+    <section data-tour="sale-grid" aria-label="Products" className="flex min-w-0 flex-col gap-2">
       {search !== '' ? (
         <p className="text-sm text-neutral-600" aria-live="polite">
           {searchAnswered
@@ -146,13 +148,16 @@ export function SaleProductGrid({
       {products.length > 0 && (
         <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:gap-2" aria-label="Tap to add">
           {products.map((product) => {
-            const price = usualPrice(product, openingUnit(product, unitsFor(product, basket.catalogue)))
+            // Prices per branch (V107): the button says the price at the branch the sale is at.
+            const priced = branchPrices.atWorking(product)
+            const price = usualPrice(priced, openingUnit(priced, unitsFor(priced, basket.catalogue)))
             const inSale = basket.lines.filter((line) => line.product.id === product.id).reduce((sum, line) => sum + line.quantity, 0)
             return (
               <li key={product.id}>
                 <button
                   type="button"
                   onClick={() => onPick(product)}
+                  data-tour={`product-${product.sku}`}
                   aria-label={`Add ${product.name}${inSale > 0 ? `, ${inSale} in the sale` : ''}`}
                   className={`relative flex min-h-14 w-full flex-col justify-between gap-1 rounded-lg border px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.98] lg:min-h-[4.75rem] lg:px-3 lg:py-2.5 ${
                     inSale > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'

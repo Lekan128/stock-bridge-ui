@@ -117,6 +117,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         key={item.path}
         to={item.path}
         end={item.exact}
+        // The demo's guide points the way from here (TRY_THE_DEMO_PLAN.md, version 5): nav-purchase-orders, nav-sell...
+        data-tour={`nav-${item.path.replace(/^\/app\/?/, '') || 'dashboard'}`}
         onClick={() => {
           onCloseMobile()
           setPeek(false)

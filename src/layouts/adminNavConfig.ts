@@ -1,4 +1,4 @@
-import { BarChart3, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
+import { BarChart3, MonitorPlay, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
 
 export interface AdminNavItem {
   path: string
@@ -12,6 +12,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { path: '/admin/setup-requests', label: 'Setup Requests', icon: PhoneIncoming },
   // Then what happens after the reply: each new shop's first week (step 5).
   { path: '/admin/first-week', label: 'First Week', icon: CalendarCheck },
+  // Try the demo (TRY_THE_DEMO_PLAN.md): the visitors' own demo companies, kept out of Tenants.
+  { path: '/admin/visitor-demos', label: 'Visitor Demos', icon: MonitorPlay },
   { path: '/admin/tenants', label: 'Tenants', icon: Building2 },
   // The selling rollout's scoreboard (SELLING_PRICE_PLAN.md §9, Phase 7) - beside Tenants, where a
   // shop is enrolled in the pilot by turning selling on for it.

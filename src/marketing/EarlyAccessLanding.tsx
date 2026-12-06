@@ -4,6 +4,7 @@ import { Logo } from '@/components/Logo'
 import { ContourLines } from '@/components/brand/ContourLines'
 import { MarketingFooter } from '@/marketing/footer'
 import { DEMO_MINUTES } from '@/marketing/demo'
+import { TRY_DEMO } from '@/marketing/config'
 
 /** The refresh token the workspace keeps (`authStorage`); its presence means someone signed in here. */
 const SESSION_KEY = 'sb.refreshToken'
@@ -98,6 +99,11 @@ export function EarlyAccessLanding() {
               </a>
             </div>
             <p className="text-sm text-neutral-600">Works offline · Your staff on their own phones · No card needed</p>
+            {TRY_DEMO && (
+              <a href="/try" className="text-base font-semibold text-primary-600 hover:underline">
+                Try the demo, no signup
+              </a>
+            )}
             <a href="/demo" className="text-base font-medium text-primary-600 hover:underline">
               Watch it work ({DEMO_MINUTES})
             </a>
@@ -175,6 +181,11 @@ export function EarlyAccessLanding() {
               ) : (
                 <a href="/signup" className={buttonClassName('action', 'px-5 py-3 text-base')}>
                   Create your free account
+                </a>
+              )}
+              {TRY_DEMO && (
+                <a href="/try" className="text-base font-semibold text-primary-600 hover:underline">
+                  Try the demo, no signup
                 </a>
               )}
               <a href="/demo" className="text-base font-semibold text-primary-600 hover:underline">

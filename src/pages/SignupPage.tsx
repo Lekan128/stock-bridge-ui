@@ -17,6 +17,9 @@ import { DEFAULT_AUTHENTICATED_PATH } from '@/utils/redirectTarget'
 import { slugify } from '@/utils/slugify'
 import { welcomeStorage } from '@/utils/storage'
 import { normaliseWhatsApp } from '@/utils/whatsappNumber'
+import { existingBrowserKey, visitorDemoMark } from '@/features/tryDemo/tryDemoApi'
+import { clearFromThisBrowser } from '@/features/tryDemo/leaveDemo'
+import { WHATSAPP_NUMBER } from '@/marketing/site'
 
 const KNOWN_FIELDS = new Set<keyof SignupFormValues>(['name', 'clientIdentifier', 'phone', 'adminEmail', 'password'])
 
@@ -83,6 +86,7 @@ export function SignupPage() {
         password: values.password,
         setupRequestId,
         website: honeypotRef.current?.value || undefined,
+        demoBrowserKey: existingBrowserKey(),
       })
       // Lead to signup (plan §4, what we measure). Same visitor id as the landing page's events.
       track('signup_completed', { fromSetup, founding })
@@ -92,6 +96,15 @@ export function SignupPage() {
         phone: normaliseWhatsApp(values.phone) ?? undefined,
         fromSetup,
       })
+      const demo = visitorDemoMark()
+      if (demo != null) {
+        // From the demo: the server has deleted it, so its copies leave this browser too, and the app starts afresh
+        // as their own company (the demo's tab follows by itself).
+        track('demo_signed_up')
+        await clearFromThisBrowser(demo.clientId)
+        window.location.assign(DEFAULT_AUTHENTICATED_PATH)
+        return
+      }
       navigate(DEFAULT_AUTHENTICATED_PATH, { replace: true })
     } catch (err) {
       if (!isAppError(err)) {
@@ -129,7 +142,7 @@ export function SignupPage() {
         // A refusal with no reason (an API older than this form would answer a phone-only sign-up
         // this way): say what can be done instead of "something went wrong".
         setFormError(
-          "We couldn't create the account with these details. Check them and try again, or WhatsApp us on +234 818 410 3312 and we'll set it up with you.",
+          `We couldn't create the account with these details. Check them and try again, or WhatsApp us on ${WHATSAPP_NUMBER} and we'll set it up with you.`,
         )
       } else {
         setFormError(err.message)

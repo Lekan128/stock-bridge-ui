@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { usePendingStock } from '@/features/outbox/useOutbox'
 import { formatNumber, stockUnitWord } from '@/features/products/unitCopy'
 
@@ -8,8 +9,8 @@ export interface StockFigureProps {
   quantity: number
   /** The stock unit's symbol as the unit list gives it ("kg", "L", "Piece"). */
   unit: string
-  /** The same figure restated in packs, already phrased: "= 20 bags". */
-  pack?: string | null
+  /** The same figure restated in packs, already phrased: "= 20 bags" (or its parts, to wrap between them). */
+  pack?: ReactNode
   /** Show what this phone has recorded for the product and not yet sent, beside the figure. */
   productId?: string
   /** `sm` a list row, `md` a card or summary, `lg` the product's hero figure. */

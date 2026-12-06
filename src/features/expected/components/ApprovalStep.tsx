@@ -110,7 +110,7 @@ export function ApprovalStep({ order, supplier, canSend, isAsker, changeHref, on
       {approval.note && <p className="rounded-md bg-neutral-50 px-3 py-2 text-sm text-neutral-800">“{approval.note}”</p>}
       {!asking && (
         <>
-          <Button variant="action" className="w-full" loading={busy === 'approve'} onClick={() => void approve()}>
+          <Button data-tour="po-approve" variant="action" className="w-full" loading={busy === 'approve'} onClick={() => void approve()}>
             {text.approve}
           </Button>
           <div className="text-sm">

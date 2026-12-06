@@ -404,16 +404,19 @@ export function PurchaseOrderFormPage() {
           }}
         />
 
-        <SupplierSearch
-          vendors={vendors}
-          recent={recent}
-          value={vendorId}
-          onChange={handleSupplierChange}
-          canCreate={canManageSuppliers}
-          onCreated={addVendor}
-          locked={changing}
-          disabled={submitting}
-        />
+        {/* data-tour: the demo's guide points here (TRY_THE_DEMO_PLAN.md, version 5). */}
+        <div data-tour="po-supplier">
+          <SupplierSearch
+            vendors={vendors}
+            recent={recent}
+            value={vendorId}
+            onChange={handleSupplierChange}
+            canCreate={canManageSuppliers}
+            onCreated={addVendor}
+            locked={changing}
+            disabled={submitting}
+          />
+        </div>
 
         {alreadyOpen && (
           <p className="rounded-md bg-primary-50 px-3 py-2 text-sm text-neutral-800">
@@ -432,18 +435,20 @@ export function PurchaseOrderFormPage() {
           <p className="text-sm text-neutral-600">{text.supplierFirst}</p>
         ) : (
           <>
-            <OrderItems
-              vendorId={vendorId}
-              supplierName={supplierName}
-              branchId={branchId}
-              items={items}
-              onAdd={handleAdd}
-              onChange={handleChange}
-              onRemove={handleRemove}
-              focusProductId={focusProductId}
-              disabled={submitting}
-              changingOrderId={changing ? changingId : undefined}
-            />
+            <div data-tour="po-items">
+              <OrderItems
+                vendorId={vendorId}
+                supplierName={supplierName}
+                branchId={branchId}
+                items={items}
+                onAdd={handleAdd}
+                onChange={handleChange}
+                onRemove={handleRemove}
+                focusProductId={focusProductId}
+                disabled={submitting}
+                changingOrderId={changing ? changingId : undefined}
+              />
+            </div>
 
             {items.length > 0 && (
               <OrderTotals
@@ -523,7 +528,7 @@ export function PurchaseOrderFormPage() {
       {/* Sticky inside <main> (the scroll container, p-6): the offsets take the bar to its edges. */}
       <div className="sticky -bottom-6 z-10 -mx-6 mt-6 -mb-6 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-col gap-1">
-          <Button variant="action" className="w-full" disabled={!canSubmit} loading={submitting} onClick={() => void handleSubmit()}>
+          <Button data-tour="po-submit" variant="action" className="w-full" disabled={!canSubmit} loading={submitting} onClick={() => void handleSubmit()}>
             {label}
           </Button>
           {vendorId !== '' && items.length > 0 && (

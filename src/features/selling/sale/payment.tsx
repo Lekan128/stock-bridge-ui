@@ -34,7 +34,7 @@ export function PaymentButtons({
   label: string
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-3 gap-1.5">
+    <div data-tour="pay" role="group" aria-label={label} className="grid grid-cols-3 gap-1.5">
       {PAYMENT_METHODS.map((method) => {
         const Icon = ICONS[method]
         const isCurrent = current === method

@@ -63,6 +63,11 @@ export interface AuthContextValue {
    * Procurepaddy support (LANDING_PAGE_PLAN.md, step 5). Same as a login, without the form.
    */
   adoptTenantSession: (response: TenantLoginResponse) => void
+  /**
+   * Signs this device in as someone else and opens `path` afresh: the session is written to storage only, never drawn,
+   * so no screen ever shows the new person with the old person's data (the demo's "Try it as", TRY_THE_DEMO_PLAN.md v2).
+   */
+  replaceTenantSession: (response: TenantLoginResponse, path: string) => void
   logout: () => Promise<void>
 }
 
@@ -231,24 +236,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function applyTenantSession(accessToken: string, refreshToken: string, tenantUser: TenantUser) {
     setAccessToken(accessToken)
     authStorage.setRefreshToken(refreshToken)
-    applySession(
-      {
-        type: 'tenant',
-        id: tenantUser.id,
-        username: tenantUser.username,
-        role: tenantUser.role,
-        permissions: tenantUser.permissions,
-      },
-      {
-        // The login response has no company id; the token does, and it is what
-        // `sessionFromAccessToken` matches on to carry the company name across a reload.
-        id: decodeJwtPayload<TenantAccessTokenClaims>(accessToken)?.clientId,
-        identifier: tenantUser.clientIdentifier,
-        name: tenantUser.clientName,
-        platformOwner: tenantUser.platformOwner === true,
-        clientType: tenantUser.clientType === 'VENDOR' ? 'VENDOR' : 'COMPANY',
-      },
-    )
+    const { user: nextUser, client: nextClient } = tenantSession(accessToken, tenantUser)
+    applySession(nextUser, nextClient)
+  }
+
+  function replaceTenantSession(response: TenantLoginResponse, path: string) {
+    const { user: nextUser, client: nextClient } = tenantSession(response.tokens.accessToken, response.user)
+    const { type: _type, ...storedUser } = nextUser
+    authStorage.setRefreshToken(response.tokens.refreshToken)
+    // Other open tabs see this change and start again as this person too (the listener below).
+    authStorage.setSessionProfile({ user: storedUser, client: nextClient })
+    window.location.assign(path)
   }
 
   async function logout() {
@@ -300,10 +298,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginTenant,
       signup,
       adoptTenantSession,
+      replaceTenantSession,
       logout,
     }),
     [user, client, isBootstrapping],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/** The user and company a login response signs in as. */
+function tenantSession(accessToken: string, tenantUser: TenantUser): { user: AuthTenantUser; client: AuthClient } {
+  return {
+    user: {
+      type: 'tenant',
+      id: tenantUser.id,
+      username: tenantUser.username,
+      role: tenantUser.role,
+      permissions: tenantUser.permissions,
+    },
+    client: {
+      // The login response has no company id; the token does, and it is what
+      // `sessionFromAccessToken` matches on to carry the company name across a reload.
+      id: decodeJwtPayload<TenantAccessTokenClaims>(accessToken)?.clientId,
+      identifier: tenantUser.clientIdentifier,
+      name: tenantUser.clientName,
+      platformOwner: tenantUser.platformOwner === true,
+      clientType: tenantUser.clientType === 'VENDOR' ? 'VENDOR' : 'COMPANY',
+    },
+  }
 }
