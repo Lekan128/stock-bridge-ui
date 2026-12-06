@@ -53,7 +53,7 @@ export function TransfersPage() {
           </p>
         </div>
         {canSend && (
-          <Link to="/app/transfers/send" className={buttonClassName('action')}>
+          <Link to="/app/transfers/send" data-tour="transfer-new" className={buttonClassName('action')}>
             <Truck className="h-4 w-4" aria-hidden="true" />
             Send stock
           </Link>
@@ -149,7 +149,7 @@ function TransferList({ transfers }: { transfers: Transfer[] }) {
         const items = transfer.lines.length
         return (
           <li key={transfer.id}>
-            <Link to={`/app/transfers/${transfer.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-neutral-50">
+            <Link to={`/app/transfers/${transfer.id}`} data-tour={`transfer-${transfer.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-neutral-50">
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-neutral-900">
                   {transfer.fromBranchName}

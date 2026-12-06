@@ -511,7 +511,7 @@ function ReceiveForm({ transfer, onDone }: { transfer: Transfer; onDone: (next: 
           {problem}
         </p>
       )}
-      <Button variant="action" className="w-full" disabled={!valid} loading={saving} onClick={() => void receive()}>
+      <Button data-tour="transfer-receive" variant="action" className="w-full" disabled={!valid} loading={saving} onClick={() => void receive()}>
         {asSent ? 'Received as sent' : `Receive ${formatNumber(totalReceived)} of ${formatNumber(totalOnTheWay)}`}
       </Button>
     </section>

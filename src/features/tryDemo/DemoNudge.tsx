@@ -1,43 +1,15 @@
 import { useEffect, useState } from 'react'
+import { DEMO_FLOAT, useBottomBarClearance } from '@/features/tryDemo/useBottomBarClearance'
 import { X } from 'lucide-react'
 import { api } from '@/api/client'
 import { track } from '@/marketing/analytics'
 import { FIRST_MONTH_FREE } from '@/marketing/offer'
+import { NUDGE_EVENT as EVENT, readNudge as read, writeNudge as write, type NudgeState } from '@/features/tryDemo/nudgeStore'
 
 /** The card comes after this many saved changes... */
 const REAL_THINGS = 2
 /** ...or after this long in the demo, whichever comes first. */
 const USE_MS = 5 * 60_000
-
-/** Where the card stands for one demo, kept on this browser so a reload ("Try it as") doesn't show it again. */
-interface NudgeState {
-  firstAt: number
-  done: number
-  shown?: boolean
-  closed?: boolean
-}
-
-const EVENT = 'pp:demo-nudge'
-const key = (clientId: string) => `pp.demoNudge.${clientId}`
-
-function read(clientId: string): NudgeState {
-  try {
-    const raw = localStorage.getItem(key(clientId))
-    if (raw) return JSON.parse(raw) as NudgeState
-  } catch {
-    // No storage: counted for this page only.
-  }
-  return { firstAt: Date.now(), done: 0 }
-}
-
-function write(clientId: string, state: NudgeState) {
-  try {
-    localStorage.setItem(key(clientId), JSON.stringify(state))
-  } catch {
-    // As above.
-  }
-  window.dispatchEvent(new Event(EVENT))
-}
 
 /**
  * Saves that count as "a real thing": a change the visitor made. Not the app signing in, keeping the demo alive, or
@@ -69,7 +41,16 @@ function countSavedChanges(clientId: string) {
  * on, never comes back once closed, and isn't drawn in quick mode (`visible`), though changes made there still count.
  * Signup opens in a new tab so the demo stays open while they fill it in.
  */
-export function DemoNudge({ clientId, visible }: { clientId: string; visible: boolean }) {
+export function DemoNudge({
+  clientId,
+  visible,
+  above = 0,
+}: {
+  clientId: string
+  visible: boolean
+  /** The guide's folded line is in the corner, this tall: the card sits above it, so both stay in reach. */
+  above?: number
+}) {
   const [state, setState] = useState<NudgeState>(() => read(clientId))
   const [entered, setEntered] = useState(false)
 
@@ -102,7 +83,11 @@ export function DemoNudge({ clientId, visible }: { clientId: string; visible: bo
     return () => cancelAnimationFrame(frame)
   }, [due, visible])
 
-  if (!due || !visible) return null
+  const showing = due && visible
+  // Above the page's own bottom bar, if it has one: the card never covers the page's main button.
+  const clearance = useBottomBarClearance(showing)
+
+  if (!showing) return null
 
   function close(how: 'closed' | 'tapped') {
     write(clientId, { ...read(clientId), shown: true, closed: true })
@@ -111,6 +96,8 @@ export function DemoNudge({ clientId, visible }: { clientId: string; visible: bo
 
   return (
     <aside
+      {...{ [DEMO_FLOAT]: '' }}
+      style={clearance > 0 || above > 0 ? { bottom: (clearance > 0 ? clearance + 12 : 24) + (above > 0 ? above + 12 : 0) } : undefined}
       aria-labelledby="demo-nudge-title"
       className={`fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2.5 border-t border-neutral-200 bg-white px-4 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(8,32,91,0.12)] transition duration-300 ease-out motion-reduce:transition-none sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[22.5rem] sm:gap-3 sm:rounded-xl sm:border sm:p-5 sm:shadow-[0_12px_32px_rgba(8,32,91,0.16)] ${
         entered ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'

@@ -135,6 +135,7 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
         action={
           <button
             type="button"
+            data-tour="request-open"
             onClick={() => moveSheet.openRequest(request)}
             className={buttonClassName('secondary', 'whitespace-nowrap')}
           >

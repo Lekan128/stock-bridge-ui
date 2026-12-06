@@ -28,6 +28,7 @@ export function Topbar({ onOpenMobileSidebar }: TopbarProps) {
           // Never squeezed out by the branch and area chips (owner, 2026-11-17: "Head Office" hid it).
           className="shrink-0 rounded-md p-2 text-neutral-500 hover:bg-neutral-100 md:hidden"
           aria-label="Open menu"
+          data-tour="nav-open-menu"
         >
           <Menu className="h-5 w-5" />
         </button>

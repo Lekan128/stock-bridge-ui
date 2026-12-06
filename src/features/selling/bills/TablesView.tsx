@@ -61,6 +61,7 @@ export function TillModeSwitch({ mode, onChange, open }: { mode: TillMode; onCha
           type="button"
           role="tab"
           aria-selected={mode === value}
+          data-tour={value === 'counter' && mode !== 'counter' ? 'sale-counter' : undefined}
           onClick={() => onChange(value)}
           className={`min-h-9 rounded-md px-3 whitespace-nowrap ${mode === value ? 'bg-action text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
         >
@@ -122,6 +123,7 @@ export function TablesView({ branch, header }: { branch: Branch; header: ReactNo
               <button
                 type="button"
                 onClick={() => navigate(nav.bill(`table=${table.id}`))}
+                data-tour={`table-${table.name}`}
                 className={`flex h-full min-h-16 w-full min-w-0 flex-col gap-0.5 rounded-lg border px-2.5 py-2 text-left tabular-nums ${
                   bill
                     ? `${served ? 'border-accent-300 bg-accent-50' : 'border-warning-300 bg-warning-50'} ${(bill.paid ?? 0) > 0 ? 'border-dashed' : ''}`

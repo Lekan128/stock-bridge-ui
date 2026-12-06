@@ -405,7 +405,7 @@ export function PurchaseOrderPage() {
     nextStep = (
       <NextBox say={say} note={!someArrived && order.sentVia === 'PHONE' ? text.byPhoneNote(supplier) : undefined}>
         {canManage && (
-          <Link to={receiveHref} className={buttonClassName('action', 'w-full')}>
+          <Link data-tour="po-receive" to={receiveHref} className={buttonClassName('action', 'w-full')}>
             {someArrived ? text.receiveRest : text.receive}
           </Link>
         )}

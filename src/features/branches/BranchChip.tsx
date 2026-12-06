@@ -78,6 +78,7 @@ export function BranchChip() {
       role="menuitemradio"
       aria-checked={current}
       onClick={() => pick(branch.id, branch.name)}
+      data-tour={`branch-${branch.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
       className={itemClassName}
     >
       <Check className={`h-4 w-4 shrink-0 ${current ? 'text-primary-600' : 'invisible'}`} aria-hidden />
@@ -92,6 +93,8 @@ export function BranchChip() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        data-tour="branch-chip"
+        data-branch={label}
         className={`flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-sm text-neutral-800 hover:bg-neutral-50 ${
           open ? 'border-primary-200 bg-primary-100' : 'border-neutral-200 bg-white'
         }`}

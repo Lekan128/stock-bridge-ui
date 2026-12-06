@@ -344,7 +344,7 @@ function TicketCard({
         ) : (
           !ticket.readyAt &&
           ticket.lines.some((line) => !line.takenOff) && (
-            <Button variant="action" className="flex-1" loading={busy && !off} onClick={() => onAct('ready')}>
+            <Button data-tour="ticket-ready" variant="action" className="flex-1" loading={busy && !off} onClick={() => onAct('ready')}>
               <Check className="h-4 w-4" aria-hidden="true" />
               Ready
             </Button>

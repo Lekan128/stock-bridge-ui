@@ -122,7 +122,7 @@ export function ImportConfirmPage() {
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               {copy.confirm.back}
             </Button>
-            <Button loading={committing} disabled={preview.blocked} onClick={() => void handleCommit()}>
+            <Button data-tour="import-confirm" loading={committing} disabled={preview.blocked} onClick={() => void handleCommit()}>
               {committing ? copy.confirm.working : preview.confirmLabel}
             </Button>
           </div>

@@ -483,6 +483,7 @@ export function ImportReviewPage() {
                     {copy.review.saveForLater}
                   </Button>
                   <Button
+                    data-tour="review-continue"
                     disabled={!canContinue}
                     onClick={() => navigate(`/app/products/import/${session.id}/confirm`)}
                   >

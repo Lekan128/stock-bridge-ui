@@ -38,7 +38,7 @@ export function MySalesToday({ refreshKey }: { refreshKey: number }) {
   return (
     <p className="text-sm text-neutral-600 tabular-nums" aria-live="polite">
       {/* Opens the list, to print again, share or cancel one (selling till Step 3). */}
-      <Link to="/app/sell/today" className="font-medium text-primary-700 hover:underline">
+      <Link data-tour="sales-today" to="/app/sell/today" className="font-medium text-primary-700 hover:underline">
         Your sales today
       </Link>
       :{' '}
