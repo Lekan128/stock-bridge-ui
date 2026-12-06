@@ -12,6 +12,14 @@ export const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as st
 
 export type DemoStateName = 'NONE' | 'WAITING' | 'IN' | 'ENDED'
 
+/** Which demo the visitor chose on /try (version 4): "Restaurant, hotel or bar" or "Shop, supermarket or other business". */
+export type DemoKind = 'RESTAURANT' | 'SHOP'
+
+/** "restaurant" or "shop", for the words around the demo. */
+export function kindWord(kind: DemoKind | undefined): string {
+  return kind === 'SHOP' ? 'shop' : 'restaurant'
+}
+
 export interface DemoState {
   state: DemoStateName
   session?: TenantLoginResponse
@@ -25,6 +33,8 @@ export interface DemoState {
   busy?: boolean
   /** VISITOR, IDLE, DAY, LEFT, GONE, SIGNED_UP - when it has ended. */
   endedHow?: string
+  /** The kind of demo, while waiting or in it. */
+  kind?: DemoKind
 }
 
 const BROWSER_KEY = 'pp.demoBrowserKey'
@@ -56,6 +66,8 @@ export function existingBrowserKey(): string | undefined {
 export interface VisitorDemoMark {
   clientId: string
   idleMinutes: number
+  /** Absent on a mark made before version 4: the restaurant. */
+  kind?: DemoKind
 }
 
 /** Which company in this browser is a visitor demo, so the app shows the demo bar there. */
@@ -105,21 +117,21 @@ export const tryDemoApi = {
       if (!response.ok) throw new Error(`demo ${response.status}`)
       return response.json()
     }),
-  /** A new demo needs the Turnstile token; going back to this browser's own doesn't. */
-  start: (turnstileToken: string | null) =>
-    post('/api/public/demo/start', { browserKey: browserKey(), turnstileToken }),
+  /** A new demo of the kind chosen needs the Turnstile token; going back to this browser's own doesn't. */
+  start: (turnstileToken: string | null, kind: DemoKind) =>
+    post('/api/public/demo/start', { browserKey: browserKey(), turnstileToken, kind }),
   status: () => post('/api/public/demo/status', { browserKey: browserKey() }),
   /** From inside the demo: the sign-in stops now and the demo is deleted. */
   end: () => api.post<{ ended: boolean }>('/api/demo/end').then((r) => r.data),
   /** The visitor did something (at most once a minute): keeps the demo from ending as unused. */
   seen: () => api.post('/api/demo/seen').then(() => undefined),
-  /** "Try it as" (version 2): the demo restaurant's people, owner first. */
+  /** "Try it as" (version 2): the demo's people, owner first. */
   people: () => api.get<DemoPerson[]>('/api/demo/people').then((r) => r.data),
   /** Signed in as that person of this demo, no password (checked on the server). */
   switchTo: (userId: string) => api.post<TenantLoginResponse>('/api/demo/switch', { userId }).then((r) => r.data),
 }
 
-/** One of the demo restaurant's people, by role first (owner, 2026-12-04). */
+/** One of the demo's people, by role first (owner, 2026-12-04). */
 export interface DemoPerson {
   userId: string
   role: string

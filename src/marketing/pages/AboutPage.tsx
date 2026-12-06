@@ -71,8 +71,7 @@ export function AboutPage() {
               24 hours, then counts the first shelf with them.
             </li>
             <li>
-              <strong>We say what it doesn&apos;t do.</strong> Today each account keeps one stock location, there is no
-              expiry-date tracking yet, and barcode scanning needs a USB or Bluetooth scanner, not the phone camera.
+              <strong>We say what it doesn&apos;t do.</strong> There is no expiry-date tracking yet, and barcode scanning needs a USB or Bluetooth scanner, not the phone camera.
             </li>
           </ul>
           <h2>ProcurePal</h2>

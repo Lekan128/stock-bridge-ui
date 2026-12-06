@@ -88,7 +88,7 @@ export function LowStockProductsPage() {
           <p className="text-sm text-neutral-500">Products at or below their low-stock threshold.</p>
         </div>
         {canOrder && toOrder.length > 0 && (
-          <Link to={`/app/purchase-orders/new?products=${toOrder.join(',')}`} className={buttonClassName('secondary', 'ml-auto')}>
+          <Link data-tour="low-order" to={`/app/purchase-orders/new?products=${toOrder.join(',')}`} className={buttonClassName('secondary', 'ml-auto')}>
             Order these
           </Link>
         )}

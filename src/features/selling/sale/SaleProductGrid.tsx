@@ -118,7 +118,7 @@ export function SaleProductGrid({
   ]
 
   return (
-    <section aria-label="Products" className="flex min-w-0 flex-col gap-2">
+    <section data-tour="sale-grid" aria-label="Products" className="flex min-w-0 flex-col gap-2">
       {search !== '' ? (
         <p className="text-sm text-neutral-600" aria-live="polite">
           {searchAnswered
@@ -157,6 +157,7 @@ export function SaleProductGrid({
                 <button
                   type="button"
                   onClick={() => onPick(product)}
+                  data-tour={`product-${product.sku}`}
                   aria-label={`Add ${product.name}${inSale > 0 ? `, ${inSale} in the sale` : ''}`}
                   className={`relative flex min-h-14 w-full flex-col justify-between gap-1 rounded-lg border px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.98] lg:min-h-[4.75rem] lg:px-3 lg:py-2.5 ${
                     inSale > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'

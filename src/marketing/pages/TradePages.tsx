@@ -251,8 +251,6 @@ export const TRADES: Trade[] = [
       ['Peak Milk sachet', 'Carton of 210', 'sachets'],
       ['Power Oil 3 litres', 'Carton of 6', 'bottles'],
     ],
-    notYet:
-      'Today each account keeps one stock location. If you run several warehouses, Procurepaddy Business is building it first with our founding Business clients; talk to us before you decide.',
     faq: [
       {
         question: 'Is there a plan for larger businesses?',

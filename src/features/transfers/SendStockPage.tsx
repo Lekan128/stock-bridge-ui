@@ -273,6 +273,7 @@ export function SendStockPage() {
               </label>
               <select
                 id="send-from"
+                data-tour="transfer-from"
                 value={fromBranchId}
                 disabled={sending}
                 onChange={(event) => {
@@ -295,6 +296,7 @@ export function SendStockPage() {
             </label>
             <select
               id="send-to"
+              data-tour={toBranchId === '' ? 'transfer-to' : undefined}
               value={toBranchId}
               disabled={sending}
               onChange={(event) => setToBranchId(event.target.value)}
@@ -356,6 +358,7 @@ export function SendStockPage() {
                       <input
                         id={inputId}
                         inputMode="numeric"
+                        data-tour={ready.length === 0 && line.quantity === '' ? 'transfer-quantity' : undefined}
                         value={line.quantity}
                         disabled={sending}
                         aria-invalid={short || undefined}
@@ -409,6 +412,7 @@ export function SendStockPage() {
               type="search"
               autoComplete="off"
               enterKeyHint="search"
+              data-tour={lines.length === 0 ? 'transfer-items' : undefined}
               value={term}
               disabled={sending}
               onChange={(event) => setTerm(event.target.value)}
@@ -499,7 +503,7 @@ export function SendStockPage() {
               It's already there — record it as received
             </label>
           )}
-          <Button variant="action" className="w-full" disabled={!canSend} loading={sending} onClick={() => void send()}>
+          <Button data-tour="transfer-send" variant="action" className="w-full" disabled={!canSend} loading={sending} onClick={() => void send()}>
             {ready.length === 0
               ? 'Add something to send'
               : !toName

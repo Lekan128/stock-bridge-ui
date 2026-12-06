@@ -890,7 +890,7 @@ export function MoveEditor({ productIds = [], focusSearch = false, onMoved, chil
           {ready.length === 0 ? `Ask the ${from.name}` : `Ask the ${from.name} for ${items}`}
         </Button>
       ) : (
-        <Button variant="action" className="w-full" disabled={!canMove} loading={moving} onClick={() => void move()}>
+        <Button data-tour="move-submit" variant="action" className="w-full" disabled={!canMove} loading={moving} onClick={() => void move()}>
           {!to
             ? 'Choose where it goes'
             : ready.length === 0

@@ -313,6 +313,7 @@ export function QuickModePage() {
           key={m.value}
           type="button"
           aria-pressed={mode === m.value}
+          data-tour={mode === m.value ? undefined : `quick-${m.value}`}
           onClick={() => chooseMode(m.value)}
           className={`h-12 rounded-md text-base font-semibold ${
             mode === m.value ? 'bg-primary-600 text-white shadow-sm' : 'text-neutral-600'

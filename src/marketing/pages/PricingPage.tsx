@@ -32,7 +32,7 @@ export const PRICING_FAQ = [
   {
     question: 'I have more than one shop or warehouse. Which plan?',
     answer:
-      'Today each account keeps one stock location. Several branches or warehouses in one account is being built with our first Business clients. Talk to us on WhatsApp and we will tell you honestly what works today.',
+      'One account can run several shops or warehouses: each keeps its own stock, and you send stock between them. Talk to us on WhatsApp and we will switch it on and help you choose the plan that fits.',
   },
 ]
 
@@ -143,8 +143,8 @@ export function PricingPage() {
           </article>
         </div>
         <p className="mt-6 max-w-3xl text-sm text-neutral-600">
-          Prices in naira. Business and Custom are paid by bank transfer against an invoice. Today each account keeps one
-          stock location; several branches in one account is being built with our first Business clients.
+          Prices in naira. Business and Custom are paid by bank transfer against an invoice. One account can run several
+          shops or warehouses; talk to us to switch it on.
         </p>
       </Block>
 
@@ -152,8 +152,17 @@ export function PricingPage() {
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <div className="max-w-[60ch] text-lg leading-relaxed text-neutral-800">
             <p>
-              Compare Procurepaddy with what goes missing, not with other software. A shop selling ₦3 million a month that
-              loses 1% loses ₦30,000 a month: three times the Shop plan.
+              A shop selling ₦3 million a month that loses 1% loses ₦30,000 a month: three times the Shop plan. Even large
+              retailers, with cameras and security staff,{' '}
+              <a
+                href="https://nrf.com/research/national-retail-security-survey-2023"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-neutral-400 underline-offset-4 hover:text-primary-700 hover:decoration-primary-600"
+              >
+                lose about 1.6% of their sales
+              </a>{' '}
+              this way.
             </p>
             <p className="mt-4">
               You can't stop what you can't see. A count that shows the difference, and a record of who changed what, is how

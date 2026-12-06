@@ -175,7 +175,9 @@ export function useSheetArea(
   const areas = selling ? all.filter((area) => area.sells !== false) : all
   // The choice is per branch: switching the sheet's branch must never carry the Kitchen of one to the next.
   const [chosen, setChosen] = useState<{ branchId: string; areaId: string } | null>(null)
-  if (!branch || !hasAreas(branch) || areas.length === 0 || (!work.limited && areas.length < 2)) {
+  // One area in all: the server knows it, nothing to say. But one area that sells among several (a warehouse and a shop
+  // floor) must be named, or the server can't tell which a sale takes from (found 2026-12-06, the demo shop's Surulere).
+  if (!branch || !hasAreas(branch) || areas.length === 0 || (!work.limited && all.length < 2)) {
     return { titleSuffix: '', field: null, areaId: undefined, areaName: undefined, remember: () => {}, choices: [], choose: () => {}, pick: () => {} }
   }
   // The area chosen in the top bar is where it records, said in the title - one area to choose from, no

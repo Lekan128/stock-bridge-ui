@@ -22,7 +22,7 @@ export function RecordingBranchGate({
   if (!isMultiBranch || !isAll) return <>{children}</>
 
   return (
-    <div className="mx-auto mt-10 max-w-md rounded-xl border border-neutral-200 bg-white p-6">
+    <div data-tour="branch-gate" className="mx-auto mt-10 max-w-md rounded-xl border border-neutral-200 bg-white p-6">
       <h1 className="text-lg font-semibold text-neutral-900">{question ?? `Which branch are you ${doing ?? 'recording'} at?`}</h1>
       <p className="mt-1 text-sm text-neutral-600">
         Everything you record here goes to this branch. You can change it from the top bar.

@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ChevronDown, ChevronUp, MonitorPlay } from 'lucide-react'
+import { ChevronDown, ChevronUp, Map as MapIcon, MonitorPlay } from 'lucide-react'
 import { useAuth } from '@/auth/useAuth'
 import { track } from '@/marketing/analytics'
 import { getOutboxState, processOutbox } from '@/features/outbox/outboxStore'
 import { DemoNudge } from '@/features/tryDemo/DemoNudge'
+import { settleDemoNudge } from '@/features/tryDemo/nudgeStore'
+import { DemoTour } from '@/features/tryDemo/tour/DemoTour'
+import { openDemoTour } from '@/features/tryDemo/tour/openDemoTour'
 import { clearFromThisBrowser } from '@/features/tryDemo/leaveDemo'
 import {
   formatMinutes,
+  kindWord,
   tryDemoApi,
   visitorDemoMark,
   type DemoPerson,
@@ -19,10 +23,14 @@ const SEEN_EVERY_MS = 60_000
 
 /**
  * The bar across the top of a visitor's demo (TRY_THE_DEMO_PLAN.md): whose demo this is, how long it lasts unused,
- * "Try it as" (version 2: use the app as any of the restaurant's people), "Start my own free" and "End demo". Ending
+ * "Try it as" (version 2: use the app as any of the demo's people), "Start my own free" and "End demo". Ending
  * asks once and the people open, both in place under the bar (no popup). Version 3 adds the once-per-demo card
  * (DemoNudge), and signup opens in a new tab.
  */
+
+/** How long the guide must be out of use (list folded, no step) before the version 3 card may come. */
+const GUIDE_PAUSE_MS = 20_000
+
 export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
   const { client, logout, replaceTenantSession } = useAuth()
   const { pathname } = useLocation()
@@ -38,6 +46,25 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
   const [unsent, setUnsent] = useState<{ person: DemoPerson; count: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const current = people?.find((person) => person.current)
+  // Version 5: the guide's progress for the bar's button, and whether it's in use (the card keeps out of its way).
+  const [tourProgress, setTourProgress] = useState<{ done: number; total: number } | null>(null)
+  const [tourBusy, setTourBusy] = useState(false)
+  const [guideCorner, setGuideCorner] = useState(0)
+  // "Stopped using the guide": the list folded and no step showing for a while. Not the moment it folds, or between two
+  // steps while a page loads: the card would flash in (owner, 2026-12-06: the card comes when they stop using the guide).
+  const [tourQuiet, setTourQuiet] = useState(false)
+  useEffect(() => {
+    if (tourBusy) {
+      setTourQuiet(false)
+      return
+    }
+    const timer = window.setTimeout(() => setTourQuiet(true), GUIDE_PAUSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [tourBusy])
+  const onTourProgress = useCallback((done: number, total: number) => setTourProgress({ done, total }), [])
+  const onTourAllDone = useCallback(() => {
+    if (mark) settleDemoNudge(mark.clientId)
+  }, [mark?.clientId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Who's who, for the button's words; asked once per page (a switch reloads the page).
   useEffect(() => {
@@ -154,11 +181,13 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
         ) : (
           <>
             <p className="flex-1">
-              <strong>Your demo restaurant.</strong>
-              <span className="hidden sm:inline">
+              <strong>Your demo {kindWord(mark.kind)}.</strong>
+              {/* The whole sentence only where it fits on a line: wrapped to three, the bar grew taller than its buttons. */}
+              <span className="hidden 2xl:inline">
                 {' '}
                 Try anything: it’s only yours, and it clears {formatMinutes(mark.idleMinutes)} after you stop using it.
               </span>
+              <span className="hidden sm:inline 2xl:hidden"> Only yours; it clears {formatMinutes(mark.idleMinutes)} after you stop.</span>
             </p>
             {people != null && people.length > 1 && (
               <button
@@ -174,6 +203,19 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
                 {peopleOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
               </button>
             )}
+            {tourProgress != null && tourProgress.total > 0 && (
+              <button
+                type="button"
+                onClick={() => openDemoTour()}
+                className="flex items-center gap-1.5 rounded-md border border-white/40 px-3 py-1 font-medium whitespace-nowrap hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              >
+                <MapIcon className="h-4 w-4" aria-hidden="true" />
+                Show me around
+                <span className="text-xs font-normal text-white/80">
+                  {tourProgress.done}/{tourProgress.total}
+                </span>
+              </button>
+            )}
             {/* A new tab: the demo stays open while they sign up. Their own company replaces it on this browser when the
                 account is made, and the demo is deleted (TRY_THE_DEMO_PLAN.md, version 3). */}
             <a
@@ -181,7 +223,8 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
               target="_blank"
               rel="noopener"
               onClick={() => track('demo_signup_clicked', { from: 'bar' })}
-              className="rounded-md bg-action px-3 py-1 font-medium text-white hover:bg-action-hover focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              // White: navy on the navy bar read as loose text between the outlined buttons. The bar's one solid button.
+              className="rounded-md border border-white bg-white px-3 py-1 font-semibold whitespace-nowrap text-primary-900 hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary-900 focus-visible:outline-none"
             >
               Start my own free
             </a>
@@ -204,7 +247,7 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
             if (event.key === 'Escape' && switching == null) setPeopleOpen(false)
           }}
         >
-          <h2 className="text-base font-semibold text-neutral-900">Try the app as someone else in the restaurant</h2>
+          <h2 className="text-base font-semibold text-neutral-900">Try the app as someone else in the {kindWord(mark.kind)}</h2>
           <p className="mt-0.5 text-sm text-neutral-600">
             Each sees only what their role allows. Only in the demo: in your own company, nobody can sign in as someone else.
           </p>
@@ -259,7 +302,21 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
         </div>
       )}
       {/* Counts what they do in quick mode too; drawn only outside it, where it covers nothing they work on. */}
-      <DemoNudge clientId={mark.clientId} visible={!inQuickMode && !confirming} />
+      <DemoNudge clientId={mark.clientId} visible={!inQuickMode && !confirming && tourQuiet} above={guideCorner} />
+      {current && (
+        <DemoTour
+          clientId={mark.clientId}
+          userId={current.userId}
+          kind={mark.kind}
+          inQuickMode={inQuickMode}
+          onCorner={setGuideCorner}
+          people={people}
+          onTryAs={(person) => void tryAs(person)}
+          onBusy={setTourBusy}
+          onAllDone={onTourAllDone}
+          onProgress={onTourProgress}
+        />
+      )}
     </div>
   )
 }

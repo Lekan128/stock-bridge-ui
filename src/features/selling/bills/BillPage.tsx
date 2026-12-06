@@ -420,7 +420,7 @@ export function BillPage() {
               </p>
               <p className="text-xl font-semibold text-neutral-900 tabular-nums">{formatMoney(newTotal)}</p>
             </div>
-            <Button variant="action" className="min-h-12 flex-col" loading={sending} onClick={() => void sendNew()}>
+            <Button data-tour="bill-send" variant="action" className="min-h-12 flex-col" loading={sending} onClick={() => void sendNew()}>
               <span>
                 Send {formatNumber(newCount)} {newCount === 1 ? 'item' : 'items'}
               </span>

@@ -523,7 +523,7 @@ export function RecordDeliveryPage() {
 
       <div className="sticky -bottom-6 z-10 -mx-6 mt-6 -mb-6 border-t border-neutral-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur">
         <div className="mx-auto flex max-w-2xl flex-col gap-1">
-          <Button variant="action" className="w-full" disabled={!canSubmit} loading={submitting} onClick={() => void handleSubmit()}>
+          <Button data-tour="delivery-record" variant="action" className="w-full" disabled={!canSubmit} loading={submitting} onClick={() => void handleSubmit()}>
             {submitting ? text.saving : tally.count === 0 ? text.recordEmpty : !online ? text.recordOffline : text.record(tally.count)}
           </Button>
           {!online && tally.count > 0 && <p className="text-center text-xs text-neutral-600">{text.offline}</p>}
