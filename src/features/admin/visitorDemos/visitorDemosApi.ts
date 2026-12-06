@@ -6,11 +6,15 @@ export interface VisitorDemosSummary {
   /** Why visitors can't start demos on this server, when they can't. */
   unavailableReason?: string
   idleMinutes: number
-  /** How many are kept ready. */
+  /** How many restaurants are kept ready. */
   ready: number
+  /** How many shops are kept ready (version 4). */
+  shopReady: number
   /** Demo companies at most, ready ones included. */
   maxTotal: number
   readyNow: number
+  /** Of readyNow, the shops. */
+  readyShops: number
   filling: number
   inUse: number
   ending: number
@@ -19,7 +23,7 @@ export interface VisitorDemosSummary {
   endedToday: number
   averageMinutesToday?: number
   /** Kept after the visit records are deleted (a day after each visit ends). */
-  last30Days: { opened: number; waited: number; leftWaiting: number; signedUp: number; averageMinutes?: number }
+  last30Days: { opened: number; openedShop: number; waited: number; leftWaiting: number; signedUp: number; averageMinutes?: number }
   fillStep?: string
   changes: { oldMinutes: number; newMinutes: number; by?: string; at: string }[]
 }

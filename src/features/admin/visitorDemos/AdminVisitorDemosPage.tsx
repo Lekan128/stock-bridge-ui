@@ -61,7 +61,10 @@ export function AdminVisitorDemosPage() {
   }
 
   const tiles = [
-    { label: 'Ready', value: `${summary.readyNow} of ${summary.ready}` },
+    {
+      label: 'Ready',
+      value: `${summary.readyNow - summary.readyShops} of ${summary.ready} restaurants · ${summary.readyShops} of ${summary.shopReady} shops`,
+    },
     { label: 'Being made', value: String(summary.filling) },
     { label: 'In use', value: String(summary.inUse) },
     { label: 'Waiting for one', value: String(summary.waiting) },
@@ -102,7 +105,8 @@ export function AdminVisitorDemosPage() {
         </p>
         <h2 className="mt-3 font-semibold text-neutral-900">Last 30 days</h2>
         <p className="mt-1 text-sm text-neutral-700">
-          {summary.last30Days.opened} opened · {summary.last30Days.waited} waited for one ·{' '}
+          {summary.last30Days.opened} opened ({summary.last30Days.opened - summary.last30Days.openedShop} restaurant,{' '}
+          {summary.last30Days.openedShop} shop) · {summary.last30Days.waited} waited for one ·{' '}
           {summary.last30Days.leftWaiting} left while waiting · {summary.last30Days.signedUp} made their own company
           {summary.last30Days.averageMinutes != null && ` · about ${summary.last30Days.averageMinutes} min in a demo`}
         </p>

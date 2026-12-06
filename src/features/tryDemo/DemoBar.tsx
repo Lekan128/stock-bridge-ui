@@ -8,6 +8,7 @@ import { DemoNudge } from '@/features/tryDemo/DemoNudge'
 import { clearFromThisBrowser } from '@/features/tryDemo/leaveDemo'
 import {
   formatMinutes,
+  kindWord,
   tryDemoApi,
   visitorDemoMark,
   type DemoPerson,
@@ -19,7 +20,7 @@ const SEEN_EVERY_MS = 60_000
 
 /**
  * The bar across the top of a visitor's demo (TRY_THE_DEMO_PLAN.md): whose demo this is, how long it lasts unused,
- * "Try it as" (version 2: use the app as any of the restaurant's people), "Start my own free" and "End demo". Ending
+ * "Try it as" (version 2: use the app as any of the demo's people), "Start my own free" and "End demo". Ending
  * asks once and the people open, both in place under the bar (no popup). Version 3 adds the once-per-demo card
  * (DemoNudge), and signup opens in a new tab.
  */
@@ -154,7 +155,7 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
         ) : (
           <>
             <p className="flex-1">
-              <strong>Your demo restaurant.</strong>
+              <strong>Your demo {kindWord(mark.kind)}.</strong>
               <span className="hidden sm:inline">
                 {' '}
                 Try anything: it’s only yours, and it clears {formatMinutes(mark.idleMinutes)} after you stop using it.
@@ -204,7 +205,7 @@ export function DemoBar({ inQuickMode = false }: { inQuickMode?: boolean }) {
             if (event.key === 'Escape' && switching == null) setPeopleOpen(false)
           }}
         >
-          <h2 className="text-base font-semibold text-neutral-900">Try the app as someone else in the restaurant</h2>
+          <h2 className="text-base font-semibold text-neutral-900">Try the app as someone else in the {kindWord(mark.kind)}</h2>
           <p className="mt-0.5 text-sm text-neutral-600">
             Each sees only what their role allows. Only in the demo: in your own company, nobody can sign in as someone else.
           </p>

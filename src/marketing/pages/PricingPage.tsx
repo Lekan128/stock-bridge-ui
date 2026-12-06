@@ -152,8 +152,17 @@ export function PricingPage() {
         <div className="grid items-start gap-8 lg:grid-cols-2">
           <div className="max-w-[60ch] text-lg leading-relaxed text-neutral-800">
             <p>
-              Compare Procurepaddy with what goes missing, not with other software. A shop selling ₦3 million a month that
-              loses 1% loses ₦30,000 a month: three times the Shop plan.
+              A shop selling ₦3 million a month that loses 1% loses ₦30,000 a month: three times the Shop plan. Even large
+              retailers, with cameras and security staff,{' '}
+              <a
+                href="https://nrf.com/research/national-retail-security-survey-2023"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-neutral-400 underline-offset-4 hover:text-primary-700 hover:decoration-primary-600"
+              >
+                lose about 1.6% of their sales
+              </a>{' '}
+              this way.
             </p>
             <p className="mt-4">
               You can't stop what you can't see. A count that shows the difference, and a record of who changed what, is how

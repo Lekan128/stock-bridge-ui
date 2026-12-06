@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { MessageCircle, Store, UtensilsCrossed } from 'lucide-react'
 import { Button, buttonClassName } from '@/components/Button'
 import { Logo } from '@/components/Logo'
 import { Spinner } from '@/components/Spinner'
@@ -14,6 +14,8 @@ import {
   tryDemoApi,
   visitorDemoMark,
   formatMinutes,
+  kindWord,
+  type DemoKind,
   type DemoState,
 } from '@/features/tryDemo/tryDemoApi'
 
@@ -42,10 +44,38 @@ const ENDED: Record<string, string> = {
 /** Typed for them in WhatsApp when they'd rather not wait (version 3); they can change it before sending. */
 const WAITING_MESSAGE = 'Hi Procurepaddy, I was waiting for the demo. Can you show me how it works for my business?'
 
+/** The two choices (version 4; owner, 2026-12-05), in the words the owner chose. */
+const CHOICES: { kind: DemoKind; title: string; line: string; Icon: typeof Store }[] = [
+  { kind: 'RESTAURANT', title: 'Restaurant, hotel or bar', line: 'A kitchen, a bar and a store: menus, tables, recipes.', Icon: UtensilsCrossed },
+  {
+    kind: 'SHOP',
+    title: 'Shop, supermarket or other business',
+    line: 'Pharmacies, wholesalers, distributors: anything that sells from stock.',
+    Icon: Store,
+  },
+]
+
+/** What to try first, by kind, while they wait. */
+const THINGS_TO_TRY: Record<DemoKind, string[]> = {
+  RESTAURANT: [
+    'Record today’s delivery and watch the stock go up',
+    'Ring up a table’s bill at the till and see the ingredients go down',
+    'Count the store and see what’s short',
+    'Order from a supplier, or compare two suppliers’ prices',
+  ],
+  SHOP: [
+    'Sell at the till and watch the shelf go down',
+    'Move stock from the warehouse to the shop floor',
+    'Receive the delivery on its way to Yaba',
+    'Approve the branch manager’s order, or order what’s low',
+  ],
+}
+
 /**
- * `/try` - "Try the demo" (TRY_THE_DEMO_PLAN.md, version 1). No signup: a quick person check, then the visitor is
- * signed in as the owner of a demo restaurant of their own. If none is ready they wait here, with the app's video to
- * watch, and the demo opens by itself. Going back to their own demo needs no check.
+ * `/try` - "Try the demo" (TRY_THE_DEMO_PLAN.md). No signup: the visitor taps the kind of business closer to theirs
+ * (version 4) and is signed in as the owner of a demo of their own. Cloudflare's check runs as the page opens and
+ * shows only when it wants a tick, so for most people getting in is that one tap. If none is ready they wait here,
+ * with the app's video to watch, and the demo opens by itself. Going back to their own demo needs no check.
  */
 export function TryDemoPage() {
   const { isAuthenticated, isBootstrapping, client, adoptTenantSession, logout } = useAuth()
@@ -54,6 +84,11 @@ export function TryDemoPage() {
   const [error, setError] = useState<string | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
+  /** Tapped before the check was done: opened as soon as it is. */
+  const [chosen, setChosen] = useState<DemoKind | null>(null)
+  const [params] = useSearchParams()
+  // A link from an ad or a chat can put the shop first (/try?for=shop); both are always there.
+  const choices = params.get('for') === 'shop' ? [...CHOICES].reverse() : CHOICES
   const waitingSince = useRef<number | null>(null)
   const [idleMinutes, setIdleMinutes] = useState<number | null>(null)
 
@@ -88,7 +123,7 @@ export function TryDemoPage() {
         waitingSince.current = null
       }
       const claims = JSON.parse(atob(next.session.tokens.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-      setVisitorDemoMark({ clientId: claims.clientId, idleMinutes: next.idleMinutes ?? 120 })
+      setVisitorDemoMark({ clientId: claims.clientId, idleMinutes: next.idleMinutes ?? 120, kind: next.kind })
       // The demo opens on all branches, with no "Which branch are you at?" first (owner, 2026-12-03: "They don't
       // have to select the branch they just open to all branches"). The same answer BranchQuestion would store.
       try {
@@ -138,21 +173,34 @@ export function TryDemoPage() {
     return () => window.clearInterval(timer)
   }, [state?.state, show])
 
-  async function start() {
+  // A choice and a passed check: open it. Usually the check has passed before the tap; if not, the tap waits for it.
+  useEffect(() => {
+    if (chosen == null || token == null || starting) return
+    const kind = chosen
     setStarting(true)
     setError(null)
-    try {
-      const next = await tryDemoApi.start(token)
-      track('demo_started', { waiting: next.state === 'WAITING' })
-      show(next)
-    } catch (err) {
-      setError((err as Error).message)
-      // A token works once: a refused start needs a fresh check.
-      setToken(null)
-      window.turnstile?.reset()
-    } finally {
-      setStarting(false)
-    }
+    tryDemoApi
+      .start(token, kind)
+      .then((next) => {
+        track('demo_started', { waiting: next.state === 'WAITING', kind })
+        show(next)
+      })
+      .catch((err: Error) => {
+        setError(err.message)
+        // A token works once: a refused start needs a fresh check.
+        window.turnstile?.reset()
+      })
+      .finally(() => {
+        setToken(null)
+        setChosen(null)
+        setStarting(false)
+      })
+  }, [chosen, token, starting, show])
+
+  function choose(kind: DemoKind) {
+    if (starting) return
+    setError(null)
+    setChosen(kind)
   }
 
   async function signOutAndContinue() {
@@ -199,30 +247,61 @@ export function TryDemoPage() {
         ) : (
           <section className="flex flex-col gap-5 rounded-lg border border-neutral-200 bg-white p-6">
             {state?.state === 'ENDED' ? (
-              <>
+              <div className="flex flex-col gap-2">
                 <h1 className="text-xl font-semibold text-neutral-900">Your demo has ended</h1>
-                <p className="text-neutral-700">{ENDED[state.endedHow ?? 'GONE'] ?? ENDED.GONE}</p>
-              </>
+                <p className="text-neutral-700">{ENDED[state.endedHow ?? 'GONE'] ?? ENDED.GONE} You can open a fresh one.</p>
+              </div>
             ) : (
-              <>
+              <div className="flex flex-col gap-2">
                 <h1 className="text-2xl font-semibold text-neutral-900">Try Procurepaddy, no signup</h1>
                 <p className="text-neutral-700">
-                  You get a demo restaurant of your own, with 90 days of stock, sales, suppliers and staff. Look around and
-                  try anything. It’s only yours, and it clears {idleMinutes == null ? 'once you stop using it' : `${formatMinutes(idleMinutes)} after you stop using it`}.
+                  A demo business of your own, with 90 days of stock, sales, suppliers and staff. Try anything: it’s only
+                  yours, and it clears {idleMinutes == null ? 'once you stop using it' : `${formatMinutes(idleMinutes)} after you stop using it`}.
                 </p>
-              </>
+              </div>
             )}
+            {/* Shows only when Cloudflare wants a tick; for most people it passes unseen as the page opens. */}
             <TurnstileCheck onToken={setToken} />
+            <div className="flex flex-col gap-3">
+              <h2 className="font-semibold text-neutral-900">Which is closer to your business?</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {choices.map(({ kind, title, line, Icon }) => {
+                  const picked = chosen === kind
+                  return (
+                    <button
+                      key={kind}
+                      type="button"
+                      disabled={!TURNSTILE_SITE_KEY || (starting && !picked)}
+                      aria-busy={picked}
+                      onClick={() => choose(kind)}
+                      className={`flex min-h-22 items-center gap-4 rounded-lg border-2 p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none disabled:opacity-60 sm:min-h-33 sm:flex-col sm:items-start sm:gap-2 ${
+                        picked ? 'border-primary-600 bg-primary-50' : 'border-neutral-300 bg-white hover:border-primary-600'
+                      }`}
+                    >
+                      <Icon className="h-7 w-7 shrink-0 text-primary-900" aria-hidden="true" />
+                      <span className="flex flex-col gap-1">
+                        <span className="text-lg font-semibold text-neutral-900">{title}</span>
+                        <span className="text-sm text-neutral-600">
+                          {picked ? (
+                            <span className="inline-flex items-center gap-2 font-medium text-primary-700">
+                              <Spinner size={14} />
+                              {token == null && !starting ? 'Opening once the check is done…' : 'Opening…'}
+                            </span>
+                          ) : (
+                            line
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             {error && (
               <p role="alert" className="text-sm text-danger-700">
                 {error}
               </p>
             )}
-            <div>
-              <Button variant="action" loading={starting} disabled={token == null} onClick={() => void start()}>
-                {state?.state === 'ENDED' ? 'Open a fresh demo' : 'Open my demo'}
-              </Button>
-            </div>
           </section>
         )}
       </main>
@@ -244,6 +323,8 @@ function TurnstileCheck({ onToken }: { onToken: (token: string | null) => void }
       widget = window.turnstile.render(box.current, {
         sitekey: TURNSTILE_SITE_KEY,
         action: 'demo_start',
+        // Seen only by the few Cloudflare isn't sure about (version 4: getting in is one tap for everyone else).
+        appearance: 'interaction-only',
         callback: (token: string) => onToken(token),
         'expired-callback': () => onToken(null),
         'error-callback': () => {
@@ -286,6 +367,7 @@ function TurnstileCheck({ onToken }: { onToken: (token: string | null) => void }
 }
 
 function Waiting({ state }: { state: DemoState }) {
+  const kind: DemoKind = state.kind ?? 'RESTAURANT'
   return (
     <section className="flex flex-col gap-5">
       <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-6">
@@ -294,7 +376,7 @@ function Waiting({ state }: { state: DemoState }) {
           <h1 className="text-xl font-semibold text-neutral-900">
             {state.busy
               ? 'Lots of people are trying it right now'
-              : `Getting your demo restaurant ready${state.readyInMinutes ? `, about ${state.readyInMinutes} min` : ''}`}
+              : `Getting your demo ${kindWord(kind)} ready${state.readyInMinutes ? `, about ${state.readyInMinutes} min` : ''}`}
           </h1>
         </div>
         <p className="text-neutral-700">
@@ -341,10 +423,9 @@ function Waiting({ state }: { state: DemoState }) {
       <div className="rounded-lg border border-neutral-200 bg-white p-6">
         <h2 className="font-semibold text-neutral-900">Things to try in your demo</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-neutral-700">
-          <li>Record today’s delivery and watch the stock go up</li>
-          <li>Ring up a table’s bill at the till and see the ingredients go down</li>
-          <li>Count the store and see what’s short</li>
-          <li>Order from a supplier, or compare two suppliers’ prices</li>
+          {THINGS_TO_TRY[kind].map((thing) => (
+            <li key={thing}>{thing}</li>
+          ))}
         </ul>
       </div>
     </section>
