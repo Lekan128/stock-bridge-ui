@@ -1,7 +1,7 @@
 /**
  * The questions that stop a signup, answered (LANDING_PAGE_PLAN.md §3). One list for the page and for
  * its FAQPage JSON-LD, so the two can't drift. Every answer was checked against the product on
- * 2026-10-05: one stock location per account, scanners but no phone-camera scanning.
+ * 2026-10-05: scanners but no phone-camera scanning. 2026-12-06: several shops or warehouses per account (switched on by us).
  */
 export const FAQ: { question: string; answer: string }[] = [
   {
@@ -48,7 +48,7 @@ export const FAQ: { question: string; answer: string }[] = [
   },
   {
     question: 'Can I use it for more than one shop or warehouse?',
-    answer: 'Today each account keeps one stock location. If you run several, talk to us on WhatsApp.',
+    answer: 'One account can run several shops or warehouses: each keeps its own stock, and you send stock between them. Talk to us on WhatsApp to switch it on.',
   },
   {
     question: 'Is this a POS or accounting software?',

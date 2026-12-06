@@ -32,7 +32,7 @@ export const PRICING_FAQ = [
   {
     question: 'I have more than one shop or warehouse. Which plan?',
     answer:
-      'Today each account keeps one stock location. Several branches or warehouses in one account is being built with our first Business clients. Talk to us on WhatsApp and we will tell you honestly what works today.',
+      'One account can run several shops or warehouses: each keeps its own stock, and you send stock between them. Talk to us on WhatsApp and we will switch it on and help you choose the plan that fits.',
   },
 ]
 
@@ -143,8 +143,8 @@ export function PricingPage() {
           </article>
         </div>
         <p className="mt-6 max-w-3xl text-sm text-neutral-600">
-          Prices in naira. Business and Custom are paid by bank transfer against an invoice. Today each account keeps one
-          stock location; several branches in one account is being built with our first Business clients.
+          Prices in naira. Business and Custom are paid by bank transfer against an invoice. One account can run several
+          shops or warehouses; talk to us to switch it on.
         </p>
       </Block>
 
