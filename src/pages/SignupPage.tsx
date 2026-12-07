@@ -14,7 +14,7 @@ import { TextField } from '@/components/TextField'
 import { track } from '@/marketing/analytics'
 import { FOUNDING_OFFER } from '@/marketing/config'
 import { isAppError } from '@/types/api'
-import { DEFAULT_AUTHENTICATED_PATH } from '@/utils/redirectTarget'
+import { SETUP_PATH } from '@/utils/redirectTarget'
 import { slugify } from '@/utils/slugify'
 import { welcomeStorage } from '@/utils/storage'
 import { defaultCurrency, guessCountry, PHONE_COUNTRIES, phoneCountry } from '@/utils/country'
@@ -161,10 +161,11 @@ export function SignupPage() {
         // as their own company (the demo's tab follows by itself).
         track('demo_signed_up')
         await clearFromThisBrowser(demo.clientId)
-        window.location.assign(DEFAULT_AUTHENTICATED_PATH)
+        window.location.assign(SETUP_PATH)
         return
       }
-      navigate(DEFAULT_AUTHENTICATED_PATH, { replace: true })
+      // Set-up after signup (SIGNUP_SETUP_PLAN.md step 3): three steps you can skip, then the dashboard.
+      navigate(SETUP_PATH, { replace: true })
     } catch (err) {
       if (!isAppError(err)) {
         setFormError('Something went wrong. Please try again.')

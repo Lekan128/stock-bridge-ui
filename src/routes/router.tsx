@@ -12,6 +12,7 @@ import { PERMISSIONS } from '@/auth/permissions'
 import { RedirectIfAuthenticated } from '@/auth/RedirectIfAuthenticated'
 import { RedirectIfSuperAdminAuthenticated } from '@/auth/RedirectIfSuperAdminAuthenticated'
 import { RequireAuth } from '@/auth/RequireAuth'
+import { SETUP_PATH } from '@/utils/redirectTarget'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { RequirePlatformOwner } from '@/auth/RequirePlatformOwner'
 import { RequireSeller } from '@/auth/RequireSeller'
@@ -62,6 +63,7 @@ const StorefrontProductDetailPage = lazy(() =>
   import('@/pages/StorefrontProductDetailPage').then((m) => ({ default: m.StorefrontProductDetailPage })),
 )
 const CartPage = lazy(() => import('@/pages/CartPage').then((m) => ({ default: m.CartPage })))
+const SetupPage = lazy(() => import('@/features/setup/SetupPage').then((m) => ({ default: m.SetupPage })))
 const MarketplaceComingSoonPage = lazy(() =>
   import('@/features/storefront/pages/MarketplaceComingSoonPage').then((m) => ({
     default: m.MarketplaceComingSoonPage,
@@ -606,7 +608,7 @@ export function AppRoutes() {
         <Route
           path="/signup"
           element={
-            <RedirectIfAuthenticated allowVisitorDemo>
+            <RedirectIfAuthenticated allowVisitorDemo to={SETUP_PATH}>
               <SignupPage />
             </RedirectIfAuthenticated>
           }
@@ -654,6 +656,16 @@ export function AppRoutes() {
         <Route path="/profile" element={<Navigate to="/app/profile" replace />} />
         {/* Analytics folded into the dashboard before this change; it now redirects one hop further. */}
         <Route path="/analytics" element={<Navigate to="/app" replace />} />
+
+        {/* Set-up after signup (SIGNUP_SETUP_PLAN.md step 3): a full page, outside the workspace's menu. */}
+        <Route
+          path="/app/setup"
+          element={
+            <RequireAuth>
+              <SetupPage />
+            </RequireAuth>
+          }
+        />
 
         {/* ------------------------------------------------------------- Authenticated workspace */}
         <Route

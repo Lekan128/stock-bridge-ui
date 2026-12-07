@@ -23,12 +23,21 @@ export interface OnboardingStatus {
   /** ON or OFF (switched off by the owner); absent when the team has never opened the shop. */
   supportAccess?: 'ON' | 'OFF'
   createdAt: string
+  /** Set-up after signup (V117): absent for a company from before it; 1 to 3 while unfinished; 4 once finished. */
+  setupStep?: number
+  /** Set-up's step 3 was skipped: "Choose what you use". */
+  featuresUnchosen?: boolean
+  /** Charges and taxes was switched on at set-up and no branch has a rate yet: "Set your charges and taxes". */
+  chargesToSet?: boolean
 }
 
 export const MAX_LIST_FILE_BYTES = 5 * 1024 * 1024
 
 export const onboardingApi = {
   status: () => api.get<OnboardingStatus>('/api/onboarding').then((r) => r.data),
+
+  /** The checklist's "Choose what you use" was opened: the item goes. */
+  featuresSeen: () => api.post('/api/setup/features-seen').then(() => undefined),
 
   /** One file at a time, so a weak signal sends what it can and the rest can be retried. */
   sendListFile: (file: Blob, fileName: string) => {

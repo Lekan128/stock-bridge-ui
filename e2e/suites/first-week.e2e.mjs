@@ -64,6 +64,8 @@ const admin = `e2e-admin-${run}`
 psql(`INSERT INTO super_admins (username, password_hash) SELECT '${admin}', u.password_hash FROM users u JOIN clients c ON c.id = u.client_id WHERE c.slug = '${companyId}' LIMIT 1;`)
 const adminToken = (await api('/api/superadmin/auth/login', { method: 'POST', body: { username: admin, password: PASSWORD } })).json.tokens.accessToken
 const clientId = psql(`SELECT id FROM clients WHERE slug = '${companyId}';`)
+// Set-up after signup is done (it has its own suite, setup.e2e.mjs): the checklist is the four first-week items.
+psql(`UPDATE clients SET setup_step = 4 WHERE id = '${clientId}';`)
 
 /** A phone signed in as the owner: a fresh login each time (refresh tokens rotate), with the phone number. */
 async function ownerPhone() {
@@ -87,7 +89,7 @@ await check('a new owner sees the setup checklist: the Business ID, how they log
   const context = await ownerPhone()
   const page = await context.newPage()
   await page.goto(`${UI}/app`)
-  const checklist = page.getByRole('region', { name: 'Set up your shop' })
+  const checklist = page.getByRole('region', { name: 'Set up your company' })
   await checklist.waitFor({ timeout: 20000 })
   await checklist.getByText(companyId).waitFor()
   await checklist.getByText(`0805 ${local.slice(4, 7)} ${local.slice(7)}`).waitFor()
@@ -104,7 +106,7 @@ await check('"Send us your list" sends a spreadsheet and a photo, and the checkl
   const context = await ownerPhone()
   const page = await context.newPage()
   await page.goto(`${UI}/app`)
-  const checklist = page.getByRole('region', { name: 'Set up your shop' })
+  const checklist = page.getByRole('region', { name: 'Set up your company' })
   await checklist.getByRole('button', { name: 'Send us your list' }).tap()
   const sheet = page.getByRole('dialog', { name: 'Send us your list' })
   await sheet.waitFor()
@@ -169,7 +171,7 @@ await check('products loaded by support tick the first item; the shop’s own fi
   const context = await ownerPhone()
   const page = await context.newPage()
   await page.goto(`${UI}/app`)
-  const checklist = page.getByRole('region', { name: 'Set up your shop' })
+  const checklist = page.getByRole('region', { name: 'Set up your company' })
   await checklist.getByText('1 product in.').waitFor({ timeout: 20000 })
   await checklist.getByText('1 of 4 done').waitFor()
   await checklist.getByRole('link', { name: 'Open quick mode' }).waitFor()
@@ -216,7 +218,7 @@ await check('axe finds nothing on the checklist or the first-week page (the list
   const phone = await ownerPhone()
   const page = await phone.newPage()
   await page.goto(`${UI}/app`)
-  await page.getByRole('region', { name: 'Set up your shop' }).waitFor({ timeout: 20000 })
+  await page.getByRole('region', { name: 'Set up your company' }).waitFor({ timeout: 20000 })
   const dashboard = await axeScan(page)
   await phone.close()
 
