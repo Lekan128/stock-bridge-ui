@@ -143,6 +143,8 @@ export interface PublicPriceRequest {
   state: 'OPEN' | 'ORDERED' | 'CLOSED'
   /** The Reply by day has passed: show what they sent, read-only. */
   repliesClosed: boolean
+  /** The buyer's currency ("NGN", "RWF"): the prices are asked for in it. Absent from an older API: Naira. */
+  currency?: string
   orderNumber?: string | null
   orderUrl?: string | null
   reply?: {

@@ -1,4 +1,4 @@
-import { formatNaira, formatNairaWhole } from '@/utils/money'
+import { formatMoney, formatMoneyWhole } from '@/utils/money'
 import { lineKey, quantityUnitWord, type DeliveryEntry } from '@/features/imports/delivery'
 import type { DeliveryLine } from '@/features/imports/types'
 import type { ExpectedDelivery, ExpectedDeliveryLine } from '@/features/expected/types'
@@ -201,5 +201,5 @@ export function addDays(isoDay: string, days: number): string {
  * shown whole because a trailing ".00" on every line of an order is noise; nothing is rounded away.
  */
 export function orderMoney(value: number): string {
-  return Number.isInteger(value) ? formatNairaWhole(value) : formatNaira(value)
+  return Number.isInteger(value) ? formatMoneyWhole(value) : formatMoney(value)
 }

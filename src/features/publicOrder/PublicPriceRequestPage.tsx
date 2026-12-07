@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { currencySign, setMoneyCurrency } from '@/utils/money'
 import { useParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -179,6 +180,8 @@ export function PublicPriceRequestPage() {
   }
 
   const page = state.kind === 'ready' ? state.page : null
+  // A supplier opens this without signing in: the prices are in the buyer's currency, not this device's last company.
+  setMoneyCurrency(page?.currency)
   // Takes prices: the buyer hasn't decided, and the Reply by day hasn't passed (plan section 12.1).
   const takes = page != null && page.state === 'OPEN' && !page.repliesClosed
   const total = useMemo(() => {
@@ -316,7 +319,7 @@ export function PublicPriceRequestPage() {
                             // The unit is on the box itself, where the eye is while typing: "₦ 1,200 per carton".
                             <span className="flex items-center rounded-md border border-neutral-300 bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100">
                               <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-                                ₦
+                                {currencySign()}
                               </span>
                               <input
                                 id={id}
@@ -362,7 +365,7 @@ export function PublicPriceRequestPage() {
                     </label>
                     <span className="flex items-center rounded-md border border-neutral-300 bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100">
                       <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-                        ₦
+                        {currencySign()}
                       </span>
                       <input
                         id="price-delivery"

@@ -21,6 +21,12 @@ export const authApi = {
     api.post<TenantLoginResponse>('/api/clients/signup', payload, { public: true }).then((r) => r.data),
 
   /** Whether a Business ID is free, as the sign-up form is typed; a taken one comes with free ones to pick. */
+  /** The currencies signup offers (V116), Naira first. With only Naira, the form shows no currency line. */
+  signupCurrencies: () =>
+    api
+      .get<{ currencies: string[] }>('/api/clients/signup/currencies', { public: true })
+      .then((r) => r.data.currencies),
+
   checkBusinessId: (payload: { id: string; country?: string }) =>
     api
       .post<BusinessIdCheck>('/api/clients/signup/business-id', payload, { public: true })

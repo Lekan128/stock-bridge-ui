@@ -42,6 +42,8 @@ export interface TenantAccessTokenClaims {
    * the first API call. Optional — treat an absent claim as COMPANY.
    */
   clientType?: ClientType
+  /** The company's currency (V116), so a session rebuilt from a refreshed token writes amounts right. */
+  currency?: string
   iat: number
   exp: number
 }

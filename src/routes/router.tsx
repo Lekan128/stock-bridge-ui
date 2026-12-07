@@ -351,6 +351,11 @@ const AdminSellingHealthPage = lazy(() =>
   })),
 )
 // Try the demo's companies: ready, in use, and how long one lasts unused (TRY_THE_DEMO_PLAN.md).
+const AdminCurrenciesPage = lazy(() =>
+  import('@/features/admin/currencies/AdminCurrenciesPage').then((m) => ({
+    default: m.AdminCurrenciesPage,
+  })),
+)
 const AdminVisitorDemosPage = lazy(() =>
   import('@/features/admin/visitorDemos/AdminVisitorDemosPage').then((m) => ({
     default: m.AdminVisitorDemosPage,
@@ -1260,6 +1265,7 @@ export function AppRoutes() {
           <Route path="setup-requests" element={<AdminSetupRequestsPage />} />
           <Route path="first-week" element={<AdminFirstWeekPage />} />
           <Route path="visitor-demos" element={<AdminVisitorDemosPage />} />
+          <Route path="currencies" element={<AdminCurrenciesPage />} />
           <Route path="tenants/:id" element={<AdminTenantDetailPage />} />
           {/* ProcurePal's own staff accounts — the one tenant a super admin may write. Every
             other tenant's users are read-only, on the Users section of the tenant detail page,

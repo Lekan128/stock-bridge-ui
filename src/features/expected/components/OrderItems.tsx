@@ -24,6 +24,7 @@ import {
 } from '@/features/expected/orderItems'
 import type { PickerLine } from '@/features/expected/types'
 import { quantityUnitWord } from '@/features/imports/delivery'
+import { currencySign } from '@/utils/money'
 
 const text = expectedCopy.form
 
@@ -412,7 +413,7 @@ function ItemLine({
             }`}
           >
             <span className="pl-2.5 text-sm text-neutral-500" aria-hidden="true">
-              ₦
+              {currencySign()}
             </span>
             <input
               id={priceId}

@@ -1,5 +1,5 @@
 import { packPhrase, stockUnitSymbol } from '@/features/products/unitCopy'
-import { formatNaira } from '@/utils/money'
+import { formatMoney } from '@/utils/money'
 
 const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -12,7 +12,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
  * exactly one place that decides what money looks like, and it is `utils/money.ts`.
  */
 export function formatCurrency(value: number | null | undefined): string {
-  return formatNaira(value)
+  return formatMoney(value)
 }
 
 export function formatDateTime(value: string): string {

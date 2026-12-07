@@ -1,4 +1,4 @@
-import { formatNaira, formatNairaCompact } from '@/utils/money'
+import { formatMoney, formatMoneyCompact } from '@/utils/money'
 
 const compactNumberFormatter = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
 const numberFormatter = new Intl.NumberFormat(undefined)
@@ -9,11 +9,11 @@ const rangeFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day:
 // Both delegate to the one shared NGN formatter — chart axes and inventory pages must never
 // disagree with the storefront about what a price looks like.
 export function formatCurrency(value: number): string {
-  return formatNaira(value)
+  return formatMoney(value)
 }
 
 export function formatCompactCurrency(value: number): string {
-  return formatNairaCompact(value)
+  return formatMoneyCompact(value)
 }
 
 export function formatCompactNumber(value: number): string {

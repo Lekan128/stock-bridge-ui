@@ -15,6 +15,7 @@ import { salesReportApi } from '@/features/selling/sales/salesReportApi'
 import type { SaleDetail, SaleLineDetail } from '@/features/selling/sales/types'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 export interface SaleDetailSheetProps {
   saleId: string | null
@@ -182,7 +183,7 @@ export function SaleDetailSheet({ saleId, onClose, onChanged }: SaleDetailSheetP
                     >
                       <TextField
                         id={`sale-line-price-${line.movementId}`}
-                        label="What it went for (₦, the whole line)"
+                        label={`What it went for (${currencySign()}, the whole line)`}
                         inputMode="decimal"
                         value={priceText}
                         onChange={(event) => setPriceText(event.target.value)}

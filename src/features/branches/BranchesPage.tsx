@@ -5,7 +5,7 @@ import { Button } from '@/components/Button'
 import { Sheet } from '@/components/Sheet'
 import { TextField } from '@/components/TextField'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
-import { formatNairaWhole } from '@/utils/money'
+import { formatMoneyWhole } from '@/utils/money'
 import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { AddBranchFlow } from '@/features/branches/AddBranchFlow'
 import type { Branch } from '@/features/branches/types'
@@ -40,7 +40,7 @@ export function BranchesPage() {
             {branch.productsInStock != null && (
               <span className="block text-sm tabular-nums text-neutral-600">
                 {branch.productsInStock} {branch.productsInStock === 1 ? 'product' : 'products'} in stock · stock worth{' '}
-                {formatNairaWhole(branch.stockWorth ?? 0)}
+                {formatMoneyWhole(branch.stockWorth ?? 0)}
               </span>
             )}
             {branch.active && (

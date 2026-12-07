@@ -10,7 +10,7 @@ import { formatDateTime } from '@/features/products/formatters'
 import { VendorKindBadge } from '@/features/vendors/components/VendorKindBadge'
 import { useVendor } from '@/features/vendors/hooks/useVendor'
 import type { VendorProductPrice } from '@/features/vendors/types'
-import { formatNaira } from '@/utils/money'
+import { formatMoney } from '@/utils/money'
 
 /**
  * One supplier — `/app/vendors/:id`.
@@ -192,7 +192,7 @@ export function VendorDetailPage() {
           <dl className="mt-3 flex flex-col gap-3 text-sm">
             <div>
               <dt className="text-neutral-500">Total spent</dt>
-              <dd className="text-xl font-semibold text-neutral-900">{formatNaira(spend.totalSpend)}</dd>
+              <dd className="text-xl font-semibold text-neutral-900">{formatMoney(spend.totalSpend)}</dd>
             </div>
             <div>
               <dt className="text-neutral-500">Orders</dt>
@@ -282,7 +282,7 @@ function ProductRow({ product }: { product: VendorProductPrice }) {
           </span>
         ) : (
           <>
-            <span className="font-medium text-neutral-900">{formatNaira(product.lastPurchaseUnitPrice)}</span>
+            <span className="font-medium text-neutral-900">{formatMoney(product.lastPurchaseUnitPrice)}</span>
             {product.lastPurchaseQuantity !== undefined && (
               <span className="block text-xs text-neutral-500">× {product.lastPurchaseQuantity} bought</span>
             )}

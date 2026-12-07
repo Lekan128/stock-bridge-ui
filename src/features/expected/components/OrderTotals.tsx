@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { expectedCopy } from '@/features/expected/copy'
 import { orderMoney } from '@/features/expected/expected'
 import { moneyOf } from '@/features/expected/orderItems'
+import { currencySign } from '@/utils/money'
 
 const text = expectedCopy.form
 
@@ -49,7 +50,7 @@ export function OrderTotals({ supplierName, itemsTotal, delivery, onDeliveryChan
                 }`}
               >
                 <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-                  ₦
+                  {currencySign()}
                 </span>
                 <input
                   ref={inputRef}

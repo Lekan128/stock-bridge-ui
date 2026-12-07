@@ -57,6 +57,11 @@ export interface NavItem {
    */
   hideFromPlatformOwner?: boolean
   /**
+   * Only for a company in Naira (SIGNUP_SETUP_PLAN.md step 2, owner 2026-12-07): the marketplace is Nigeria only, so a
+   * company pricing in another currency doesn't see it. Checkout refuses them on the server too.
+   */
+  nairaOnly?: boolean
+  /**
    * Only where the company records sales from its stock (`useSellingPolicy().recordsSales`) - the
    * Sales report (`SELLING_PRICE_PLAN.md` §6.11). A company setting, not a permission, so it is its
    * own flag; the permission still applies on top.
@@ -180,15 +185,22 @@ export const NAV_GROUPS: NavGroup[] = [
       // Before launch it stays, tagged Soon, because the marketplace is a reason to sign up. Its
       // orders and the delivery addresses only checkout uses are left out: there can be no orders
       // and no deliveries yet.
-      { path: marketplacePaths.home, label: 'Marketplace', icon: Store, leavesWorkspace: true, soon: !MARKETPLACE_OPEN },
+      { path: marketplacePaths.home, label: 'Marketplace', icon: Store, leavesWorkspace: true, soon: !MARKETPLACE_OPEN, nairaOnly: true },
       ...(MARKETPLACE_OPEN
         ? [
-            { path: '/app/orders', label: 'Marketplace orders', icon: ReceiptText, requiredPermission: PERMISSIONS.VIEW_ORDERS },
+            {
+              path: '/app/orders',
+              label: 'Marketplace orders',
+              icon: ReceiptText,
+              requiredPermission: PERMISSIONS.VIEW_ORDERS,
+              nairaOnly: true,
+            },
             {
               path: '/app/addresses',
               label: 'Delivery Addresses',
               icon: MapPin,
               requiredPermission: PERMISSIONS.MANAGE_DELIVERY_ADDRESSES,
+              nairaOnly: true,
             },
           ]
         : []),

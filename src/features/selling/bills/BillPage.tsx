@@ -27,6 +27,7 @@ import { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useSellingNav } from '@/features/selling/sellingNav'
 import { billsApi, tableLabel, type Bill, type BillSummary, type SendStatus, type SentLine } from '@/features/selling/bills/billsApi'
+import { currencySign } from '@/utils/money'
 
 /** A meal a side can go with: a line on the bill already sent, or a new one. */
 
@@ -1040,7 +1041,7 @@ function SplitChooser({
         id="split-amount"
         value={amount}
         onValue={onAmount}
-        placeholder="₦"
+        placeholder={currencySign()}
         className="h-10 rounded-md border border-neutral-300 bg-white px-2 text-base tabular-nums"
       />
     </div>

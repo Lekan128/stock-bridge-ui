@@ -8,7 +8,7 @@ import { api } from '@/api/client'
 import { useApiQuery } from '@/data/useApiQuery'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
-import { formatNairaWhole } from '@/utils/money'
+import { formatMoneyWhole } from '@/utils/money'
 import { formatNumber } from '@/features/products/unitCopy'
 import type { PageResponse, Product } from '@/features/products/types'
 import { branchesApi } from '@/features/branches/branchesApi'
@@ -166,7 +166,7 @@ export function BranchPage() {
         <dl className="grid grid-cols-3 overflow-hidden rounded-lg border border-neutral-200 bg-white tabular-nums">
           {[
             ['Products in stock', formatNumber(branch.productsInStock)],
-            ['Stock worth', formatNairaWhole(branch.stockWorth ?? 0)],
+            ['Stock worth', formatMoneyWhole(branch.stockWorth ?? 0)],
             ['People', formatNumber(branch.people ?? 0)],
           ].map(([label, value], index) => (
             <div key={label} className={`px-3 py-2.5 ${index < 2 ? 'border-r border-neutral-200' : ''}`}>

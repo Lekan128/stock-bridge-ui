@@ -8,6 +8,7 @@ import { useToast } from '@/components/useToast'
 import { isAppError } from '@/types/api'
 import { formatMoney } from '@/features/selling/money'
 import { cashDayApi, moneyTyped, type OutKind } from '@/features/selling/sale/cashDay'
+import { currencySign } from '@/utils/money'
 
 const KINDS: { value: OutKind; label: string; icon: typeof Fuel }[] = [
   { value: 'COST', label: 'A cost', icon: Fuel },
@@ -70,7 +71,7 @@ export function MoneyOutPage() {
           id="money-out-amount"
           whole
           autoFocus
-          placeholder="₦0"
+          placeholder={`${currencySign()}0`}
           value={amount}
           onValue={setAmount}
           className="h-12 w-full rounded-md border-2 border-neutral-300 px-3 text-xl font-semibold tabular-nums focus:border-primary-600 focus:outline-none"

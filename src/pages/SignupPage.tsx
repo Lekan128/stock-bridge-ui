@@ -17,7 +17,8 @@ import { isAppError } from '@/types/api'
 import { DEFAULT_AUTHENTICATED_PATH } from '@/utils/redirectTarget'
 import { slugify } from '@/utils/slugify'
 import { welcomeStorage } from '@/utils/storage'
-import { guessCountry, PHONE_COUNTRIES, phoneCountry } from '@/utils/country'
+import { defaultCurrency, guessCountry, PHONE_COUNTRIES, phoneCountry } from '@/utils/country'
+import { PricesInLine } from '@/pages/PricesInLine'
 import { normaliseWhatsApp } from '@/utils/whatsappNumber'
 import type { BusinessIdCheck } from '@/types/auth'
 import { existingBrowserKey, visitorDemoMark } from '@/features/tryDemo/tryDemoApi'
@@ -60,6 +61,24 @@ export function SignupPage() {
   // What the server said about the ID the form shows: null until it answers (or when it can't).
   const [idCheck, setIdCheck] = useState<BusinessIdCheck | null>(null)
   const [country] = useState(guessCountry)
+  // The currencies on at signup (V116). Only Naira (or no answer): no currency line, and the company is in Naira.
+  const [offered, setOffered] = useState<string[]>(['NGN'])
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null)
+  const currency = pickedCurrency ?? defaultCurrency(offered, country.currency)
+  useEffect(() => {
+    let live = true
+    authApi
+      .signupCurrencies()
+      .then((codes) => {
+        if (live && Array.isArray(codes) && codes.length > 0) setOffered(codes)
+      })
+      .catch(() => {
+        // No answer: Naira, which is always on.
+      })
+    return () => {
+      live = false
+    }
+  }, [])
 
   const {
     register,
@@ -125,6 +144,8 @@ export function SignupPage() {
         setupRequestId,
         website: honeypotRef.current?.value || undefined,
         demoBrowserKey: existingBrowserKey(),
+        // Sent only when the form showed the line: otherwise the company is in Naira.
+        currency: offered.length > 1 ? currency : undefined,
       })
       // Lead to signup (plan §4, what we measure). Same visitor id as the landing page's events.
       track('signup_completed', { fromSetup, founding })
@@ -293,6 +314,7 @@ export function SignupPage() {
             {idTaken && <TakenId id={clientIdentifier} suggestions={idCheck.suggestions} onPick={pickId} />}
           </div>
         )}
+        {offered.length > 1 && <PricesInLine offered={offered} value={currency} onChange={setPickedCurrency} />}
         <TextField
           label="Email"
           type="email"
