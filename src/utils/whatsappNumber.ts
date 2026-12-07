@@ -1,18 +1,40 @@
+import { NIGERIA, phoneCountry } from '@/utils/country'
+
 /**
- * Nigerian mobile numbers as people type them, in the one form WhatsApp links and the API use:
- * `0803 123 4567`, `2348031234567` and `+234 803 123 4567` are all `+2348031234567`. Mirrors the
- * API's `WhatsAppNumbers.normalise`, so the form can say "that isn't a mobile number" before sending.
+ * Phone numbers as people type them, in the one form WhatsApp links and the API use (`+`, country
+ * code, number). Mirrors the API's `WhatsAppNumbers.normalise`, so the form can say "that isn't a
+ * mobile number" before sending.
+ *
+ * Nigerian mobiles are read every way: `0803 123 4567`, `2348031234567` and `+234 803 123 4567` are
+ * all `+2348031234567`, and stay as strict as before. A number typed with `+` (or `00`) is read as
+ * it is, from any country. A local number from another country takes that country's code from the
+ * form's country list (`rw`: `078 812 3456` is `+250788123456`).
  */
 const NIGERIAN_MOBILE = /^\+234[789][01]\d{8}$/
+const INTERNATIONAL = /^\+[1-9]\d{7,14}$/
 
-export function normaliseWhatsApp(typed: string): string | null {
+export function normaliseWhatsApp(typed: string, countryCode: string = NIGERIA.code): string | null {
   let digits = typed.replace(/[\s().-]/g, '')
-  if (digits.startsWith('+')) digits = digits.slice(1)
-  else if (digits.startsWith('00')) digits = digits.slice(2)
+  let international = false
+  if (digits.startsWith('+')) {
+    digits = digits.slice(1)
+    international = true
+  } else if (digits.startsWith('00')) {
+    digits = digits.slice(2)
+    international = true
+  }
   if (!/^\d+$/.test(digits)) return null
-  if (digits.length === 11 && digits.startsWith('0')) digits = `234${digits.slice(1)}`
+  if (!international) {
+    const country = phoneCountry(countryCode)
+    if (country.code === NIGERIA.code) {
+      if (digits.length === 11 && digits.startsWith('0')) digits = `234${digits.slice(1)}`
+    } else {
+      digits = country.callingCode + (country.trunkZero && digits.startsWith('0') ? digits.slice(1) : digits)
+    }
+  }
   const e164 = `+${digits}`
-  return NIGERIAN_MOBILE.test(e164) ? e164 : null
+  if (digits.startsWith('234')) return NIGERIAN_MOBILE.test(e164) ? e164 : null
+  return INTERNATIONAL.test(e164) ? e164 : null
 }
 
 /** `+2348031234567` as a Nigerian reads it: `0803 123 4567`. Anything else is returned as given. */

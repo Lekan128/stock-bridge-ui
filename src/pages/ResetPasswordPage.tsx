@@ -146,7 +146,7 @@ function ResetForm({
     setFormError(null)
     try {
       const session = await authApi.completePasswordReset(token, values.newPassword)
-      // They just proved they read the inbox; asking them to log in again (with a Company ID they
+      // They just proved they read the inbox; asking them to log in again (with a Business ID they
       // may not remember) is the friction this flow exists to remove. Owners' decision, 2026-10-06.
       authStorage.setLastClientIdentifier(session.user.clientIdentifier)
       adoptTenantSession(session)

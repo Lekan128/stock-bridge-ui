@@ -113,7 +113,7 @@ await check('founding: a button opens two fields; a wrong number is explained; a
   await dialog.getByLabel('Business name').fill(`E2E Landing Stores ${run}`)
   await dialog.getByLabel('WhatsApp number').fill('12345')
   await dialog.getByRole('button', { name: 'Book my setup' }).tap()
-  await dialog.getByRole('alert').getByText('Enter a Nigerian mobile number, like 0803 123 4567.').waitFor()
+  await dialog.getByRole('alert').getByText('Enter a WhatsApp number, like 0803 123 4567, or with its country code, like +250 788 123 456.').waitFor()
   await dialog.getByLabel('WhatsApp number').fill(testNumber)
   await dialog.getByRole('button', { name: 'Book my setup' }).tap()
   const booked = page.getByRole('dialog', { name: "You're booked in." })
@@ -194,7 +194,7 @@ await check('/founding is the offer with no way out but the button: no navigatio
   await context.close()
 })
 
-await check('the booked shop only sets a password; its Company ID is made for it; it logs in with its number', async () => {
+await check('the booked shop only sets a password; its Business ID is made for it; it logs in with its number', async () => {
   assert(signupHref, 'no sign-up link from the booking check')
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const page = await context.newPage()
@@ -226,11 +226,11 @@ await check('the booked shop only sets a password; its Company ID is made for it
   assert(linked === companyId, `the setup request is not linked to the account: "${linked}"`)
   await context.close()
 
-  // A fresh phone: Company ID, the number as people type it, the password.
+  // A fresh phone: Business ID, the number as people type it, the password.
   const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   const login = await fresh.newPage()
   await login.goto(`${UI}/login`)
-  await login.getByLabel('Company ID').fill(companyId)
+  await login.getByLabel('Business ID').fill(companyId)
   await login.getByLabel('Phone, email or username').fill(`0803 ${testNumber.slice(4, 7)} ${testNumber.slice(7)}`)
   await login.getByLabel('Password').fill(PASSWORD)
   await login.getByRole('button', { name: 'Log in' }).tap()

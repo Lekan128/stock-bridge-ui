@@ -52,7 +52,7 @@ export function messageText(shop: FirstWeekShop, kind: MessageKind): string {
   const a = shop.activity
   switch (kind) {
     case 'WELCOME':
-      return `Hello ${shop.name}, welcome to Procurepaddy. Your Company ID is ${shop.companyId}: your staff type it to log in. Send your product list here (Excel, CSV or photos of your stock book) and we'll load it within 24 hours.`
+      return `Hello ${shop.name}, welcome to Procurepaddy. Your Business ID is ${shop.companyId}: your staff type it to log in. Send your product list here (Excel, CSV or photos of your stock book) and we'll load it within 24 hours.`
     case 'LOADED':
       return `Good news, ${shop.name}: your ${a.products} ${a.products === 1 ? 'product is' : 'products are'} in Procurepaddy. Let's do your first count together, 20 minutes on a video call. Which suits you, today or tomorrow, and what time?`
     case 'DAY_3':

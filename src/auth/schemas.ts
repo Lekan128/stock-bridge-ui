@@ -1,8 +1,9 @@
+import { phoneCountry } from '@/utils/country'
 import { normaliseWhatsApp } from '@/utils/whatsappNumber'
 import { z } from 'zod'
 
 export const loginSchema = z.object({
-  clientIdentifier: z.string().trim().min(1, 'Company ID is required'),
+  clientIdentifier: z.string().trim().min(1, 'Business ID is required'),
   username: z.string().trim().min(1, 'Enter your phone number, email or username'),
   password: z.string().min(1, 'Password is required'),
 })
@@ -22,7 +23,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 /**
  * Signup (LANDING_PAGE_PLAN.md §4, and the owners' decision of 2026-10-06 that the email is
  * required): business name, email, WhatsApp number and a password, shown rather than typed twice.
- * The Company ID is generated from the name unless the owner changes it. The owner logs in with
+ * The Business ID is generated from the name unless the owner changes it. The owner logs in with
  * the email or the WhatsApp number.
  */
 export const signupSchema = z.object({
@@ -35,12 +36,15 @@ export const signupSchema = z.object({
       message: 'Use lowercase letters, numbers, and hyphens only',
     }),
   adminEmail: z.string().trim().min(1, 'Enter your email address').email('Enter a valid email address'),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'Enter your WhatsApp number')
-    .refine((value) => normaliseWhatsApp(value) != null, { message: 'Enter a Nigerian mobile number, like 0803 123 4567' }),
+  phone: z.string().trim().min(1, 'Enter your WhatsApp number'),
+  /** Which country a number typed the local way is from (utils/country). */
+  phoneCountry: z.string(),
   password: z.string().min(8, 'Use at least 8 characters'),
+}).superRefine((values, ctx) => {
+  if (values.phone.trim() && normaliseWhatsApp(values.phone, values.phoneCountry) == null) {
+    const example = phoneCountry(values.phoneCountry).example
+    ctx.addIssue({ code: 'custom', path: ['phone'], message: `Enter a mobile number, like ${example}` })
+  }
 })
 
 export type SignupFormValues = z.infer<typeof signupSchema>

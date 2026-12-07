@@ -73,9 +73,17 @@ export interface SuperAdminLoginRequest {
   password: string
 }
 
+/** Whether a Business ID is free (`POST /api/clients/signup/business-id`). */
+export interface BusinessIdCheck {
+  id: string
+  available: boolean
+  /** Up to three free ones, when it is taken. */
+  suggestions: string[]
+}
+
 export interface ClientSignupRequest {
   name: string
-  /** Optional: generated from the name when absent, and never refused for being taken. */
+  /** The Business ID the form showed. Optional: made from the name when absent. Refused when taken (409, with suggestions). */
   clientIdentifier?: string
   /** Required (owners, 2026-10-06): the owner's username, and where Procurepaddy writes to the company. */
   adminEmail: string

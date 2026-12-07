@@ -47,6 +47,9 @@ export interface AppError {
   requestedQuantity?: number
   /** On a waybill's 409: which of its products was short, in the stock unit above. */
   productId?: string
+  /** On sign-up's 409: the Business ID that is taken, and free ones to offer instead. */
+  identifier?: string
+  suggestions?: string[]
 }
 
 export function isAppError(error: unknown): error is AppError {

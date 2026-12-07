@@ -17,7 +17,7 @@ import { SellingSettingsSection } from '@/features/selling/components/SellingSet
  *
  * The route is therefore NOT wrapped in RequirePermission: hiding the page from a storekeeper
  * would contradict a backend that deliberately lets them read it, and would leave them with
- * nowhere to look up the Company ID they need to tell a new colleague. Only the *edit
+ * nowhere to look up the Business ID they need to tell a new colleague. Only the *edit
  * affordance* is gated — on MANAGE_COMPANY_PROFILE, which V7 grants to OWNER alone — and the
  * gate is the same permission list every other guard in the app reads. As always this is UI
  * hygiene: the server rejects the PUT regardless.

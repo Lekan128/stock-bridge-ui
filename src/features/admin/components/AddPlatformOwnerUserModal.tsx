@@ -112,7 +112,7 @@ export function AddPlatformOwnerUserModal({ isFirstUser, onClose, onSuccess }: A
         <TextField
           label="Username"
           autoComplete="off"
-          hint="Can be an email or any username — this is what they'll use to log in, alongside ProcurePal's company ID."
+          hint="Can be an email or any username — this is what they'll use to log in, alongside ProcurePal's Business ID."
           error={errors.username?.message}
           {...register('username')}
         />

@@ -70,7 +70,7 @@ export function AdminVendorsPage() {
     try {
       const vendor = await superAdminApiClient.createVendor(payload)
       showToast(
-        `${vendor.name} created. They can sign in as “${vendor.username}” with Company ID “${vendor.slug}”.`,
+        `${vendor.name} created. They can sign in as “${vendor.username}” with Business ID “${vendor.slug}”.`,
         'success',
       )
       setAddOpen(false)
@@ -127,7 +127,7 @@ export function AdminVendorsPage() {
             setSearch(event.target.value)
             setPage(0)
           }}
-          placeholder="Search name or Company ID…"
+          placeholder="Search name or Business ID…"
           aria-label="Search vendors"
           className="w-full max-w-md rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
         />
@@ -176,7 +176,7 @@ export function AdminVendorsPage() {
                     </div>
 
                     <p className="mt-1 font-mono text-xs text-neutral-500">
-                      Company ID {vendor.slug}
+                      Business ID {vendor.slug}
                       {vendor.username && <> · {vendor.username}</>}
                     </p>
 
