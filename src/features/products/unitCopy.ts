@@ -1,5 +1,5 @@
 import type { UnitOption } from '@/features/products/types'
-import { formatNaira } from '@/utils/money'
+import { currencySign, formatMoney, formatMoneyWorking } from '@/utils/money'
 
 /**
  * The one place the words for stock unit, pack and entry unit are written down.
@@ -324,8 +324,8 @@ export function formatEnteredAndBase(
  * naira looks like, and a null amount renders as an em dash there rather than "₦NaN / kg" here.
  */
 export function formatPricePer(price: number | null | undefined, unitLabel: string): string {
-  if (price == null || Number.isNaN(price)) return formatNaira(price)
-  return `${formatNaira(price)} / ${unitLabel.trim() || UNIT_COPY.NO_UNIT_LABEL}`
+  if (price == null || Number.isNaN(price)) return formatMoneyWorking(price)
+  return `${formatMoneyWorking(price)} / ${unitLabel.trim() || UNIT_COPY.NO_UNIT_LABEL}`
 }
 
 /** {@link formatPricePer} against a unit option's noun — `"₦45,000.00 / bag"`. */
@@ -395,7 +395,7 @@ export function formatStockUnitCostEcho(
  * sentence, one basis. It cannot import `unitSet.fromBasePrice` to do it — `unitSet` imports
  * this file, and the cycle would be worse than the duplicated multiply.
  *
- * Rounding is display rounding only (`formatNaira`'s two decimals). Nothing computed here is
+ * Rounding is display rounding only (`formatMoney`'s two decimals). Nothing computed here is
  * ever sent: the value on the wire stays the per-stock-unit figure the user typed, at §3.2's
  * scale 6.
  *
@@ -478,7 +478,7 @@ export function costCalculationSentence(
   if (!Number.isFinite(factor) || factor <= 0) return null
   const echo = formatStockUnitCostEcho(pricePerPack, packOption, stockUnitLabel)
   if (echo == null) return null
-  return `${formatNaira(pricePerPack)} ÷ ${formatNumber(factor)} = ${echo}`
+  return `${formatMoney(pricePerPack)} ÷ ${formatNumber(factor)} = ${echo}`
 }
 
 /**
@@ -735,7 +735,7 @@ export function packEchoLines(
  * is how plan §3's P0-2 shipped a price tier meaning "at 500 kg, ₦44,000 per bag".
  */
 export function priceBasisNote(stockUnitLabel: string): string {
-  return `Saved as ₦ per ${stockUnitLabel}. Every price is stored per ${UNIT_COPY.STOCK_UNIT.toLowerCase()}, so suppliers with different pack sizes stay comparable.`
+  return `Saved as ${currencySign()} per ${stockUnitLabel}. Every price is stored per ${UNIT_COPY.STOCK_UNIT.toLowerCase()}, so suppliers with different pack sizes stay comparable.`
 }
 
 /**

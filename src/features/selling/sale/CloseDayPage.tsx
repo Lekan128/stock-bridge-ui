@@ -12,6 +12,7 @@ import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { useWorkArea } from '@/features/branches/workArea'
 import { formatMoney } from '@/features/selling/money'
 import { cashDayApi, moneyTyped, type CloseResult, type Drawer } from '@/features/selling/sale/cashDay'
+import { currencySign } from '@/utils/money'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
@@ -184,7 +185,7 @@ export function CloseDayPage() {
             id="close-count"
             whole
             autoFocus
-            placeholder="₦0"
+            placeholder={`${currencySign()}0`}
             value={amount}
             onValue={setAmount}
             className="h-14 w-full rounded-md border-2 border-neutral-300 px-3 text-2xl font-semibold tabular-nums focus:border-primary-600 focus:outline-none"

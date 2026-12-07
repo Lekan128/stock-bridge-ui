@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { setMoneyCurrency } from '@/utils/money'
 import { useParams } from 'react-router-dom'
 import { api } from '@/api/client'
 import { Button } from '@/components/Button'
@@ -22,6 +23,8 @@ interface PublicPurchaseOrder {
   pdfPath: string
   deliveryCharge?: number | null
   total?: number | null
+  /** The order's currency ("NGN", "RWF"). Absent from an older API: Naira. */
+  currency?: string
 }
 
 type State =
@@ -70,6 +73,8 @@ export function PublicPurchaseOrderPage() {
   const { token = '' } = useParams()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  // A supplier opens this without signing in: the amounts are in the buyer's currency, not this device's last company.
+  setMoneyCurrency(state.kind === 'ready' ? state.order.currency : undefined)
 
   useEffect(() => {
     let cancelled = false

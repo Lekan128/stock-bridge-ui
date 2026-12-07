@@ -9,7 +9,7 @@ import { useToast } from '@/components/useToast'
 import { useApiQuery } from '@/data/useApiQuery'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
-import { formatNairaCompact } from '@/utils/money'
+import { formatMoneyCompact } from '@/utils/money'
 
 /** `GET /api/analytics/branches` (MULTI_BRANCH_BUILD_PLAN.md §6). Absent fields are `== null`. */
 export interface BranchTableRow {
@@ -202,7 +202,7 @@ export function BranchTable() {
                     {cell(row, '/app', row.name, 'Dashboard')}
                   </th>
                   <td className="px-3 py-2.5 text-right">
-                    {cell(row, '/app/products', formatNairaCompact(row.stockWorth), 'Stock worth')}
+                    {cell(row, '/app/products', formatMoneyCompact(row.stockWorth), 'Stock worth')}
                     <span className="block text-xs text-neutral-500">{row.productsInStock.toLocaleString()} of {row.activeProducts.toLocaleString()} products</span>
                   </td>
                   <td className="px-3 py-2.5 text-right">
@@ -215,7 +215,7 @@ export function BranchTable() {
                   <td className="px-3 py-2.5 text-right">
                     {row.missing > 0 ? cell(row, '/app/transfers?tab=all', row.missing.toLocaleString(), 'Missing', 'text-warning-800') : <span className="text-neutral-400">—</span>}
                   </td>
-                  <td className="px-3 py-2.5 text-right">{cell(row, '/app/sales', formatNairaCompact(row.salesToday), 'Sales today')}</td>
+                  <td className="px-3 py-2.5 text-right">{cell(row, '/app/sales', formatMoneyCompact(row.salesToday), 'Sales today')}</td>
                   <td className="px-3 py-2.5 text-right">{cell(row, '/app/stock-movements', lastCountText(row.lastCountAt), 'Last count')}</td>
                   <td className={`px-3 py-2.5 text-right ${phones.tone === 'warn' ? 'text-warning-800' : phones.tone === 'quiet' ? 'text-neutral-500' : 'text-neutral-900'}`}>
                     {phones.text}
@@ -227,11 +227,11 @@ export function BranchTable() {
           <tfoot className="border-t border-neutral-200 bg-neutral-50 font-semibold">
             <tr>
               <th scope="row" className="px-3 py-2.5 text-left">All</th>
-              <td className="px-3 py-2.5 text-right tabular-nums">{formatNairaCompact(data.totals.stockWorth)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatMoneyCompact(data.totals.stockWorth)}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{data.totals.low} · {data.totals.out}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{data.totals.onTheWay || '—'}</td>
               <td className="px-3 py-2.5 text-right tabular-nums">{data.totals.missing || '—'}</td>
-              <td className="px-3 py-2.5 text-right tabular-nums">{formatNairaCompact(data.totals.salesToday)}</td>
+              <td className="px-3 py-2.5 text-right tabular-nums">{formatMoneyCompact(data.totals.salesToday)}</td>
               <td />
               <td className="px-3 py-2.5 text-right tabular-nums">{data.totals.waiting + data.totals.needsYou > 0 ? `${data.totals.waiting + data.totals.needsYou} waiting` : ''}</td>
             </tr>
@@ -244,12 +244,12 @@ export function BranchTable() {
         {rows.map((row) => {
           const phones = phonesText(row)
           const facts: [string, React.ReactNode][] = [
-            ['Stock worth', cell(row, '/app/products', formatNairaCompact(row.stockWorth), 'Stock worth')],
+            ['Stock worth', cell(row, '/app/products', formatMoneyCompact(row.stockWorth), 'Stock worth')],
             ['Low · Out', cell(row, '/app/products?stockStatus=LOW', `${row.low} · ${row.out}`, 'Low and out of stock',
               row.out > 0 ? 'text-danger-700' : row.low > 0 ? 'text-warning-800' : 'text-neutral-900')],
             ['On the way', row.onTheWayIn + row.onTheWayOut > 0 ? cell(row, '/app/transfers', onTheWayText(row), 'On the way') : '—'],
             ['Missing', row.missing > 0 ? cell(row, '/app/transfers?tab=all', row.missing.toLocaleString(), 'Missing', 'text-warning-800') : '—'],
-            ['Sales today', cell(row, '/app/sales', formatNairaCompact(row.salesToday), 'Sales today')],
+            ['Sales today', cell(row, '/app/sales', formatMoneyCompact(row.salesToday), 'Sales today')],
             ['Last count', cell(row, '/app/stock-movements', lastCountText(row.lastCountAt), 'Last count')],
             ['Phones', <span key="p" className={phones.tone === 'warn' ? 'text-warning-800' : phones.tone === 'quiet' ? 'text-neutral-500' : ''}>{phones.text}</span>],
           ]
@@ -270,8 +270,8 @@ export function BranchTable() {
         <li className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
           <p className="font-semibold text-neutral-900">All branches</p>
           <p className="mt-1 tabular-nums text-neutral-700">
-            {formatNairaCompact(data.totals.stockWorth)} stock · {data.totals.low} low · {data.totals.out} out ·{' '}
-            {formatNairaCompact(data.totals.salesToday)} sales today
+            {formatMoneyCompact(data.totals.stockWorth)} stock · {data.totals.low} low · {data.totals.out} out ·{' '}
+            {formatMoneyCompact(data.totals.salesToday)} sales today
           </p>
         </li>
       </ul>

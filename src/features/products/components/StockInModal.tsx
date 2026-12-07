@@ -60,6 +60,7 @@ import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { submitStockWrite } from '@/features/outbox/outboxStore'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 export interface StockInModalProps {
   product: Product
@@ -922,7 +923,7 @@ export function StockInModal({ product, onClose, onSuccess, onQueued }: StockInM
                   same label shape the product form and the price-break form use, because they are
                   the same question asked in three places. */}
               <TextField
-                label={`Unit price (₦ per ${unitNoun(selectedOption)})`}
+                label={`Unit price (${currencySign()} per ${unitNoun(selectedOption)})`}
                 inputMode="decimal"
                 hint="Optional"
                 error={errors.unitPrice?.message}

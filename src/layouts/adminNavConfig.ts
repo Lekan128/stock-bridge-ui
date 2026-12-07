@@ -1,4 +1,4 @@
-import { BarChart3, MonitorPlay, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
+import { BarChart3, Banknote, MonitorPlay, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
 
 export interface AdminNavItem {
   path: string
@@ -15,6 +15,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // Try the demo (TRY_THE_DEMO_PLAN.md): the visitors' own demo companies, kept out of Tenants.
   { path: '/admin/visitor-demos', label: 'Visitor Demos', icon: MonitorPlay },
   { path: '/admin/tenants', label: 'Tenants', icon: Building2 },
+  // What a new business can price in (SIGNUP_SETUP_PLAN.md step 2): beside Tenants, whose pages show each one's.
+  { path: '/admin/currencies', label: 'Currencies', icon: Banknote },
   // The selling rollout's scoreboard (SELLING_PRICE_PLAN.md §9, Phase 7) - beside Tenants, where a
   // shop is enrolled in the pilot by turning selling on for it.
   { path: '/admin/selling', label: 'Selling Health', icon: ShoppingBag },

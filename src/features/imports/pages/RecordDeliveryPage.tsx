@@ -28,6 +28,7 @@ import type { DeliveryLine } from '@/features/imports/types'
 import { useVendorOptions } from '@/features/vendors/hooks/useVendorOptions'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 const SPREADSHEET_PATH = '/app/products/import/new?kind=STOCK_IN'
 const NONE = 'NONE'
@@ -619,7 +620,7 @@ function PriceLine({
         </label>
         <span className="flex items-center rounded-md border border-neutral-200 bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100">
           <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-            ₦
+            {currencySign()}
           </span>
           <input
             id={id}

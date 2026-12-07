@@ -74,6 +74,10 @@ export interface SuperAdminClientDetail extends SuperAdminClientSummary {
    * versions were kept). The screens are always current; a reset brings the data up to date.
    */
   demoFilledByOlderVersion?: boolean | null
+  /** The company's currency (V116), picked at signup. Absent from an older API: Naira. */
+  currency?: string
+  /** Why the currency can no longer be changed (it has prices, stock, sales or orders). Absent while it still can. */
+  currencyFixedBecause?: string | null
 }
 
 /**

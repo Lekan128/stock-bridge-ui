@@ -4,7 +4,7 @@ import { api } from '@/api/client'
 import { viewingAreaParams, viewingBranchId } from '@/features/branches/viewingBranch'
 import { useApiQuery } from '@/data/useApiQuery'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
-import { formatNairaCompact } from '@/utils/money'
+import { formatMoneyCompact } from '@/utils/money'
 
 interface StockWorth {
   valueAtCost: number
@@ -35,8 +35,8 @@ export function StockWorthLine() {
   const missing = data.productsWithoutSellingPrice
   return (
     <p className="text-sm text-neutral-600" data-stock-worth>
-      Stock worth <span className="font-medium tabular-nums text-neutral-900">{formatNairaCompact(data.valueAtCost)}</span> at cost,{' '}
-      <span className="font-medium tabular-nums text-neutral-900">{formatNairaCompact(data.valueAtSellingPrice)}</span> at your prices
+      Stock worth <span className="font-medium tabular-nums text-neutral-900">{formatMoneyCompact(data.valueAtCost)}</span> at cost,{' '}
+      <span className="font-medium tabular-nums text-neutral-900">{formatMoneyCompact(data.valueAtSellingPrice)}</span> at your prices
       {missing > 0 && ` (${missing.toLocaleString()} ${missing === 1 ? 'has' : 'have'} no selling price)`}.
     </p>
   )

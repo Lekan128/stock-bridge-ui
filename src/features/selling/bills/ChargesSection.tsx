@@ -11,6 +11,7 @@ import type { Branch } from '@/features/branches/types'
 import { formatMoney } from '@/features/selling/money'
 import { MoneyInput } from '@/features/selling/MoneyInput'
 import { chargeAmounts, type Charge } from '@/features/selling/charges'
+import { currencySign } from '@/utils/money'
 
 const chargesApi = {
   list: (branchId: string) => api.get<Charge[]>(`/api/branches/${branchId}/charges`).then((r) => r.data),
@@ -163,7 +164,7 @@ function ChargeSheet({ charge, onClose, onSave }: { charge: Charge | null; onClo
               {(
                 [
                   ['PERCENT', '%'],
-                  ['AMOUNT', '₦'],
+                  ['AMOUNT', currencySign()],
                 ] as const
               ).map(([option, text]) => (
                 <button

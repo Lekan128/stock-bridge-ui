@@ -20,7 +20,15 @@ const SESSION_PROFILE_KEY = 'sb.sessionProfile.v1'
 
 export interface StoredSessionProfile {
   user: { id: string; username: string; role: string; permissions: string[] }
-  client: { id?: string; identifier: string; name?: string; platformOwner: boolean; clientType: 'COMPANY' | 'VENDOR' }
+  client: {
+    id?: string
+    identifier: string
+    name?: string
+    platformOwner: boolean
+    clientType: 'COMPANY' | 'VENDOR'
+    /** The company's currency (V116), so amounts are written right offline. Absent on older profiles: Naira. */
+    currency?: string
+  }
 }
 
 function readSessionProfile(): StoredSessionProfile | null {

@@ -6,6 +6,7 @@ import type { CompanyVendor } from '@/features/vendors/types'
 import { AddSupplierInPlace } from '@/features/vendors/components/AddSupplierInPlace'
 import { formatMoney } from '@/features/selling/money'
 import { formatNumber, stockUnitWord, unitNoun } from '@/features/products/unitCopy'
+import { currencySign } from '@/utils/money'
 
 /** The pack a supplier sends it in: the product's own, loose (by the stock unit), or another container. */
 export const SAME_PACK = 'product'
@@ -207,7 +208,7 @@ export function ProductSuppliersField({
               )}
               <div>
                 <label htmlFor={`supplier-price-${draft.key}`} className="mb-1.5 block text-sm font-medium text-neutral-700">
-                  Price (₦ a {priceUnit})
+                  Price ({currencySign()} a {priceUnit})
                 </label>
                 <input
                   id={`supplier-price-${draft.key}`}

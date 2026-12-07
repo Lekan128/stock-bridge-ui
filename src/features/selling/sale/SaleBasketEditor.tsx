@@ -29,6 +29,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useBranchPrices } from '@/features/selling/branchPrices'
 import { SidePicker, type Meal } from '@/features/selling/sale/SidePicker'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
+import { currencySign } from '@/utils/money'
 
 type Basket = ReturnType<typeof useSaleBasket>
 
@@ -746,7 +747,7 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
         <div className="flex min-w-0 items-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor={`sale-each-${line.key}`} className="text-xs font-medium text-neutral-600">
-              Each (₦)
+              Each ({currencySign()})
             </label>
             <MoneyInput
               id={`sale-each-${line.key}`}
@@ -758,7 +759,7 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <label htmlFor={`sale-total-${line.key}`} className="text-xs font-medium text-neutral-600">
-              Total (₦)
+              Total ({currencySign()})
             </label>
             <MoneyInput
               id={`sale-total-${line.key}`}

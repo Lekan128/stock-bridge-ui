@@ -102,6 +102,9 @@ browser = await chromium.launch(launchOptions)
 
 // ------------------------------------------------------------------------------------- off
 const off = await company('Off')
+// A company from before set-up after signup (V117): the first-week question is still asked of those. A new one answers it
+// at set-up instead (setup.e2e.mjs).
+sql(`UPDATE clients SET setup_step = NULL WHERE name = 'E2E Selling Off ${off.unique}';`)
 const offMilk = await createProduct(off, 'Milk (off)', {}, 48)
 const { page: offPage } = await pageFor(off)
 
@@ -133,7 +136,7 @@ await check('the first-week question is asked once; "We use it" is remembered an
   const settings = (await api('/api/company/selling', { token: off.token })).json
   assert(settings.stockUse === 'USE' && settings.sellsStock === false, JSON.stringify(settings))
   await offPage.reload()
-  await offPage.getByRole('region', { name: 'Set up your shop' }).waitFor()
+  await offPage.getByRole('region', { name: 'Set up your company' }).waitFor()
   assert((await question.count()) === 0, 'asked again')
 })
 

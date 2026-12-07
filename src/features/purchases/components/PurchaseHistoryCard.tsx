@@ -4,7 +4,7 @@ import { Badge } from '@/components/Badge'
 import { OrderStatusBadge } from '@/components/OrderStatusBadge'
 import { formatDateTime } from '@/features/products/formatters'
 import type { PurchaseHistoryEntry } from '@/features/purchases/types'
-import { formatNaira } from '@/utils/money'
+import { formatMoney } from '@/utils/money'
 
 /**
  * One row of purchase history — a placed marketplace order or a manual stock-in, told apart by
@@ -57,7 +57,7 @@ export function PurchaseHistoryCard({
           )}
           <span className="text-xs text-neutral-500">{formatDateTime(entry.occurredAt)}</span>
         </div>
-        <span className="text-sm font-semibold text-neutral-900">{formatNaira(entry.total)}</span>
+        <span className="text-sm font-semibold text-neutral-900">{formatMoney(entry.total)}</span>
       </div>
 
       <div className="overflow-x-auto">
@@ -80,7 +80,7 @@ export function PurchaseHistoryCard({
                     {line.unitOfMeasure ? ` · ${line.unitOfMeasure}` : ''}
                   </p>
                 </td>
-                <td className="px-4 py-2.5 text-neutral-700">{formatNaira(line.unitPrice)}</td>
+                <td className="px-4 py-2.5 text-neutral-700">{formatMoney(line.unitPrice)}</td>
                 <td className="px-4 py-2.5 text-neutral-700">
                   {line.quantity}
                   {/* Partial receipt is a marketplace-order fact only — a manual stock-in has no
@@ -89,7 +89,7 @@ export function PurchaseHistoryCard({
                     <span className="block text-xs text-warning-700">{line.receivedQuantity} received</span>
                   )}
                 </td>
-                <td className="px-4 py-2.5 font-medium text-neutral-900">{formatNaira(line.lineTotal)}</td>
+                <td className="px-4 py-2.5 font-medium text-neutral-900">{formatMoney(line.lineTotal)}</td>
               </tr>
             ))}
           </tbody>
@@ -98,8 +98,8 @@ export function PurchaseHistoryCard({
 
       {isOrder ? (
         <div className="flex flex-wrap justify-end gap-x-6 gap-y-1 border-t border-neutral-100 px-4 py-2.5 text-xs text-neutral-500">
-          <span>Subtotal {formatNaira(entry.subtotal)}</span>
-          <span>Delivery {formatNaira(entry.deliveryFee)}</span>
+          <span>Subtotal {formatMoney(entry.subtotal)}</span>
+          <span>Delivery {formatMoney(entry.deliveryFee)}</span>
         </div>
       ) : (
         entry.note && (

@@ -38,6 +38,7 @@ import { useClientMovementsOverTime } from '@/features/admin/hooks/useClientMove
 import { useClientTopProducts } from '@/features/admin/hooks/useClientTopProducts'
 import type { SuperAdminClientDetail } from '@/features/admin/types'
 import { ChangeSellingDialog } from '@/features/admin/components/ChangeSellingDialog'
+import { CompanyCurrencyLine } from '@/features/admin/currencies/CompanyCurrencyLine'
 import { isAppError } from '@/types/api'
 
 const TOP_PRODUCTS_LIMIT = 8
@@ -192,6 +193,9 @@ export function AdminTenantDetailPage() {
               {client.slug} · {client.adminEmail}
               {client.phone ? ` · ${client.phone}` : ''} · Created {formatDate(client.createdAt)}
             </p>
+            <div className="mt-1.5">
+              <CompanyCurrencyLine client={client} onChanged={setClient} />
+            </div>
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
               <Badge variant={client.paymentTerms === 'PAY_ON_DELIVERY_ALLOWED' ? 'success' : 'neutral'}>
                 {formatPaymentTerms(client.paymentTerms)}

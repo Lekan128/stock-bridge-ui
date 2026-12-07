@@ -1,10 +1,11 @@
 import { Check, MessageCircle, Share, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { buttonClassName } from '@/components/Button'
-import { isInstalledHere } from '@/features/onboarding/onboardingApi'
+import { isInstalledHere, onboardingApi } from '@/features/onboarding/onboardingApi'
+import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { SendListSheet } from '@/features/onboarding/SendListSheet'
 import { useOnboarding } from '@/features/onboarding/useOnboarding'
 import { WHATSAPP_URL } from '@/marketing/site'
@@ -14,6 +15,9 @@ import { StockUseQuestion } from '@/features/selling/components/StockUseQuestion
 import { displayUsername } from '@/utils/whatsappNumber'
 
 const HIDDEN_KEY = 'pp.checklistHidden.'
+
+/** "You stopped at step 2 of 3, your branches." */
+const STOPPED_AT = ['your business', 'your branches', "what you'll use"]
 
 function readHidden(companyId: string): boolean {
   try {
@@ -48,11 +52,26 @@ export function SetupChecklist() {
   const { canInstall } = useServiceWorkerState()
   const [sheetOpen, setSheetOpen] = useState(false)
   const welcome = welcomeStorage.get()
+  const navigate = useNavigate()
+  const mainBranch = useOptionalWorkingBranch()?.branches[0] ?? null
 
   if (!isOwner || hidden || !status || !client) return null
 
   const installed = isInstalledHere(isStandalone())
-  const steps = [status.products > 0, status.stockChanges > 0, installed, status.staff > 0]
+  // Set-up after signup (SIGNUP_SETUP_PLAN.md step 3): its items come first, and only while there is something to do.
+  const hasSetup = status.setupStep != null
+  const setupOpen = hasSetup && status.setupStep! <= 3
+  const chooseFeatures = hasSetup && !setupOpen && status.featuresUnchosen === true
+  const setCharges = hasSetup && !setupOpen && status.chargesToSet === true
+  const setupItems = [setupOpen, chooseFeatures, setCharges].filter(Boolean).length
+  const steps = [
+    ...Array<boolean>(setupItems).fill(false),
+    status.products > 0,
+    status.stockChanges > 0,
+    installed,
+    status.staff > 0,
+  ]
+  let number = setupItems
   const done = steps.filter(Boolean).length
   const allDone = done === steps.length
   const listWaiting = status.products === 0 && status.listFiles > 0
@@ -78,7 +97,7 @@ export function SetupChecklist() {
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 p-5">
         <div>
           <h2 id="setup-title" className="text-lg font-semibold text-neutral-900">
-            {allDone ? 'Your shop is set up' : 'Set up your shop'}
+            {allDone ? 'Your company is set up' : 'Set up your company'}
           </h2>
           <p className="mt-1 text-sm text-neutral-600">
             {companyId && (
@@ -107,11 +126,58 @@ export function SetupChecklist() {
         </div>
       </div>
 
-      <StockUseQuestion />
+      {/* Set-up asks what they use; the older question stays for companies from before it. */}
+      {!hasSetup && <StockUseQuestion />}
 
       <ol className="divide-y divide-neutral-100">
+        {setupOpen && (
+          <Step
+            number={1}
+            done={false}
+            title="Finish setting up"
+            detail={`You stopped at step ${status.setupStep} of 3, ${STOPPED_AT[status.setupStep! - 1]}. It takes a minute.`}
+          >
+            <Link to="/app/setup" className={buttonClassName('action', 'min-h-10')}>
+              Continue
+            </Link>
+          </Step>
+        )}
+        {chooseFeatures && (
+          <Step
+            number={1}
+            done={false}
+            title="Choose what you use"
+            detail="Switch on what you need, like recording sales, bills and things you make."
+          >
+            <button
+              type="button"
+              onClick={() => {
+                void onboardingApi.featuresSeen().catch(() => undefined)
+                navigate('/app/company#selling-heading')
+              }}
+              className={buttonClassName('secondary', 'min-h-10')}
+            >
+              Choose
+            </button>
+          </Step>
+        )}
+        {setCharges && (
+          <Step
+            number={chooseFeatures ? 2 : 1}
+            done={false}
+            title="Set your charges and taxes"
+            detail="Add your VAT or service charge rate. Nothing is added to a sale until you do."
+          >
+            <Link
+              to={mainBranch ? `/app/company/branches/${mainBranch.id}?tab=selling` : '/app/company/branches'}
+              className={buttonClassName('secondary', 'min-h-10')}
+            >
+              Set rates
+            </Link>
+          </Step>
+        )}
         <Step
-          number={1}
+          number={++number}
           done={status.products > 0}
           title="Add your products"
           detail={
@@ -149,7 +215,7 @@ export function SetupChecklist() {
         </Step>
 
         <Step
-          number={2}
+          number={++number}
           done={status.stockChanges > 0}
           title="Record your first delivery or count"
           detail={
@@ -169,7 +235,7 @@ export function SetupChecklist() {
         </Step>
 
         <Step
-          number={3}
+          number={++number}
           done={installed}
           title="Put Procurepaddy on your phone"
           detail={installed ? 'On your home screen.' : 'It opens like an app, even when there is no network.'}
@@ -192,7 +258,7 @@ export function SetupChecklist() {
         </Step>
 
         <Step
-          number={4}
+          number={++number}
           done={status.staff > 0}
           title="Add your staff"
           detail={
