@@ -22,6 +22,7 @@ import { convertsCleanly, defaultUnitOption, toBasePrice, toBaseQuantity } from 
 import { priceTierFormSchema, type PriceTierFormValues } from '@/features/products/vendors/schemas'
 import type { ProductVendor, ProductVendorPack, ProductVendorPriceTier } from '@/features/products/vendors/types'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 export interface AddPriceTierModalProps {
   productId: string
@@ -232,7 +233,7 @@ export function AddPriceTierModal({
 
         <div>
           <TextField
-            label={`Price (₦ per ${entryNoun})`}
+            label={`Price (${currencySign()} per ${entryNoun})`}
             inputMode="decimal"
             error={errors.unitPrice?.message}
             {...register('unitPrice')}

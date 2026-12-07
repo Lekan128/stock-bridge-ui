@@ -22,6 +22,7 @@ import { PaymentChip, type SalePaymentMethod } from '@/features/selling/sale/pay
 import type { PaymentTotals, SalesFilter, SalesGrouping, SalesReport, SalesReportRow, SalesTotals } from '@/features/selling/sales/types'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { downloadBlob } from '@/utils/downloadBlob'
+import { currencySign } from '@/utils/money'
 
 const TABS: { value: SalesGrouping; label: string }[] = [
   { value: 'sale', label: 'Sales' },
@@ -406,7 +407,7 @@ function BreakdownTable({ report, tab }: { report: SalesReport; tab: SalesGroupi
           <tr>
             <th scope="col" className="px-4 py-2.5">{first}</th>
             <th scope="col" className="px-4 py-2.5 text-right">{tab === 'product' ? 'Sold' : 'Sales'}</th>
-            <th scope="col" className="px-4 py-2.5 text-right">Sales (₦)</th>
+            <th scope="col" className="px-4 py-2.5 text-right">Sales ({currencySign()})</th>
             <th scope="col" className="px-4 py-2.5 text-right">Cost</th>
             <th scope="col" className="px-4 py-2.5 text-right">Profit</th>
             <th scope="col" className="px-4 py-2.5 text-right">Margin</th>

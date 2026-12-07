@@ -13,6 +13,7 @@ import { toBasePrice } from '@/features/products/unitSet'
 import { addPackFormSchema, type AddPackFormValues } from '@/features/products/vendors/schemas'
 import type { ProductVendor, ProductVendorPack } from '@/features/products/vendors/types'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 export interface AddPackModalProps {
   productId: string
@@ -163,7 +164,7 @@ export function AddPackModal({ productId, vendor, stockUnit, onClose, onSuccess 
 
         <div>
           <TextField
-            label={`Cost (₦ per ${hasContainer ? packagingLabel.toLowerCase() || 'pack' : stockUnit}, optional)`}
+            label={`Cost (${currencySign()} per ${hasContainer ? packagingLabel.toLowerCase() || 'pack' : stockUnit}, optional)`}
             inputMode="decimal"
             error={errors.lastCostPrice?.message}
             {...register('lastCostPrice')}

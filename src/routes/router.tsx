@@ -12,6 +12,7 @@ import { PERMISSIONS } from '@/auth/permissions'
 import { RedirectIfAuthenticated } from '@/auth/RedirectIfAuthenticated'
 import { RedirectIfSuperAdminAuthenticated } from '@/auth/RedirectIfSuperAdminAuthenticated'
 import { RequireAuth } from '@/auth/RequireAuth'
+import { SETUP_PATH } from '@/utils/redirectTarget'
 import { RequirePermission } from '@/auth/RequirePermission'
 import { RequirePlatformOwner } from '@/auth/RequirePlatformOwner'
 import { RequireSeller } from '@/auth/RequireSeller'
@@ -62,6 +63,7 @@ const StorefrontProductDetailPage = lazy(() =>
   import('@/pages/StorefrontProductDetailPage').then((m) => ({ default: m.StorefrontProductDetailPage })),
 )
 const CartPage = lazy(() => import('@/pages/CartPage').then((m) => ({ default: m.CartPage })))
+const SetupPage = lazy(() => import('@/features/setup/SetupPage').then((m) => ({ default: m.SetupPage })))
 const MarketplaceComingSoonPage = lazy(() =>
   import('@/features/storefront/pages/MarketplaceComingSoonPage').then((m) => ({
     default: m.MarketplaceComingSoonPage,
@@ -351,6 +353,11 @@ const AdminSellingHealthPage = lazy(() =>
   })),
 )
 // Try the demo's companies: ready, in use, and how long one lasts unused (TRY_THE_DEMO_PLAN.md).
+const AdminCurrenciesPage = lazy(() =>
+  import('@/features/admin/currencies/AdminCurrenciesPage').then((m) => ({
+    default: m.AdminCurrenciesPage,
+  })),
+)
 const AdminVisitorDemosPage = lazy(() =>
   import('@/features/admin/visitorDemos/AdminVisitorDemosPage').then((m) => ({
     default: m.AdminVisitorDemosPage,
@@ -601,7 +608,7 @@ export function AppRoutes() {
         <Route
           path="/signup"
           element={
-            <RedirectIfAuthenticated allowVisitorDemo>
+            <RedirectIfAuthenticated allowVisitorDemo to={SETUP_PATH}>
               <SignupPage />
             </RedirectIfAuthenticated>
           }
@@ -649,6 +656,16 @@ export function AppRoutes() {
         <Route path="/profile" element={<Navigate to="/app/profile" replace />} />
         {/* Analytics folded into the dashboard before this change; it now redirects one hop further. */}
         <Route path="/analytics" element={<Navigate to="/app" replace />} />
+
+        {/* Set-up after signup (SIGNUP_SETUP_PLAN.md step 3): a full page, outside the workspace's menu. */}
+        <Route
+          path="/app/setup"
+          element={
+            <RequireAuth>
+              <SetupPage />
+            </RequireAuth>
+          }
+        />
 
         {/* ------------------------------------------------------------- Authenticated workspace */}
         <Route
@@ -1260,6 +1277,7 @@ export function AppRoutes() {
           <Route path="setup-requests" element={<AdminSetupRequestsPage />} />
           <Route path="first-week" element={<AdminFirstWeekPage />} />
           <Route path="visitor-demos" element={<AdminVisitorDemosPage />} />
+          <Route path="currencies" element={<AdminCurrenciesPage />} />
           <Route path="tenants/:id" element={<AdminTenantDetailPage />} />
           {/* ProcurePal's own staff accounts — the one tenant a super admin may write. Every
             other tenant's users are read-only, on the Users section of the tenant detail page,

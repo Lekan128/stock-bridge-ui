@@ -1,5 +1,5 @@
 import type { DeliveryLine, DeliveryLineInput } from '@/features/imports/types'
-import { formatNaira, formatNairaWhole } from '@/utils/money'
+import { formatMoney, formatMoneyWhole } from '@/utils/money'
 
 /**
  * The "Record a delivery" screen's arithmetic and wording, kept out of the page so the page is
@@ -63,7 +63,7 @@ export function typedPrice(entry: DeliveryEntry | undefined): number | undefined
  * trader ever quotes.
  */
 export function formatPrice(value: number): string {
-  return Number.isInteger(value) ? formatNairaWhole(value) : formatNaira(value)
+  return Number.isInteger(value) ? formatMoneyWhole(value) : formatMoney(value)
 }
 
 /**

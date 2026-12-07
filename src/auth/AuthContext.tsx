@@ -5,6 +5,7 @@ import { isTransientRefreshFailure, SessionReplacedError } from '@/api/createApi
 import type { ClientSignupRequest, ClientType, TenantLoginRequest, TenantLoginResponse, TenantUser } from '@/types/auth'
 import { decodeJwtPayload, type TenantAccessTokenClaims } from '@/utils/jwt'
 import { authStorage } from '@/utils/storage'
+import { setMoneyCurrency } from '@/utils/money'
 import { forgetPushOnThisDevice } from '@/features/push/pushDevice'
 
 export interface AuthTenantUser {
@@ -27,6 +28,8 @@ export interface AuthClient {
    * Defaults to COMPANY when the API has not sent it.
    */
   clientType: ClientType
+  /** The company's currency ("NGN", "RWF"), fixed after signup. Every amount in the workspace is written in it. */
+  currency?: string
 }
 
 export interface AuthContextValue {
@@ -119,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // An absent claim degrades to COMPANY: a buyer refused a vendor screen is an
         // inconvenience, a vendor shown a buyer screen the server would refuse is a bug.
         clientType: claims?.clientType === 'VENDOR' ? 'VENDOR' : 'COMPANY',
+        currency: claims?.currency ?? (sameCompany ? remembered.currency : undefined),
       },
     }
   }
@@ -286,6 +290,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [signedInAs])
 
+  // Every amount in the workspace is written in the company's currency. Set here, during render and before any child
+  // renders, so no screen ever draws one amount in the old currency; it only ever changes with the company.
+  setMoneyCurrency(client?.currency)
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -325,6 +333,7 @@ function tenantSession(accessToken: string, tenantUser: TenantUser): { user: Aut
       name: tenantUser.clientName,
       platformOwner: tenantUser.platformOwner === true,
       clientType: tenantUser.clientType === 'VENDOR' ? 'VENDOR' : 'COMPANY',
+      currency: tenantUser.currency,
     },
   }
 }

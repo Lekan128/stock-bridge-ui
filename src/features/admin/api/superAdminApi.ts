@@ -61,6 +61,12 @@ export const superAdminApiClient = {
   updateClientMadeHere: (id: string, on: boolean, reason: string) =>
     superAdminApi.put(`/api/superadmin/clients/${id}/selling/made-here`, { on, reason }).then((r) => r.data),
 
+  /** Fixing a wrong currency picked at signup (V116): refused once the company has prices, stock, sales or orders. */
+  changeClientCurrency: (id: string, currency: string, reason: string) =>
+    superAdminApi
+      .put<SuperAdminClientDetail>(`/api/superadmin/clients/${id}/currency`, { currency, reason })
+      .then((r) => r.data),
+
   /** Support turning selling from stock on or off for a company; the reason is shown to its owner. */
   updateClientSelling: (id: string, sellsStock: boolean, reason: string) =>
     superAdminApi.put(`/api/superadmin/clients/${id}/selling`, { sellsStock, reason }).then((r) => r.data),

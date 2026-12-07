@@ -42,6 +42,7 @@ import { submitStockWrite } from '@/features/outbox/outboxStore'
 import { SendFromOtherBranch } from '@/features/transfers/SendFromOtherBranch'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 export interface StockOutModalProps {
   product: Product
@@ -741,7 +742,7 @@ export function StockOutModal({ product, onClose, onSuccess, onQueued }: StockOu
             <div>
               <TextField
                 id="stock-out-sale-price"
-                label={`Price each (₦ per ${unitNoun(selectedOption)}, optional)`}
+                label={`Price each (${currencySign()} per ${unitNoun(selectedOption)}, optional)`}
                 inputMode="decimal"
                 value={salePriceText}
                 onChange={(event) => setSalePriceTyped(event.target.value)}

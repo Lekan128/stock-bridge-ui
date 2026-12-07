@@ -38,6 +38,8 @@ export interface TenantUser {
    * server would refuse anyway).
    */
   clientType?: ClientType
+  /** The company's currency ("NGN", "RWF"), picked at signup and fixed after. Absent from an older API: Naira. */
+  currency?: string
 }
 
 export interface SuperAdminUser {
@@ -94,6 +96,8 @@ export interface ClientSignupRequest {
   phone?: string
   /** The landing page's setup request this signup follows (`/signup?setup=`). */
   setupRequestId?: string
+  /** The company's currency, from the "Prices in" line (shown only when more than one is offered). Absent: Naira. */
+  currency?: string
   /**
    * This browser's visitor-demo key, if it has tried the demo (TRY_THE_DEMO_PLAN.md, version 3): the demo is deleted
    * once the company is made, and the team sees "Tried the demo" in First week.

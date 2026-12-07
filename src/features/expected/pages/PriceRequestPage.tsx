@@ -20,6 +20,7 @@ import {
 import { orderMoney, quantityWords, shortDate, whenText } from '@/features/expected/expected'
 import { quantityUnitWord } from '@/features/imports/delivery'
 import { isAppError } from '@/types/api'
+import { currencySign } from '@/utils/money'
 
 const LIST_PATH = '/app/purchase-orders'
 
@@ -835,7 +836,7 @@ function TypedReply({
                 {!cannot[line.id] && (
                   <span className="flex items-center rounded-md border border-neutral-200 bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100">
                     <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-                      ₦
+                      {currencySign()}
                     </span>
                     <input
                       id={id}
@@ -869,7 +870,7 @@ function TypedReply({
           </label>
           <span className="flex items-center rounded-md border border-neutral-200 bg-white">
             <span className="pl-2.5 text-neutral-500" aria-hidden="true">
-              ₦
+              {currencySign()}
             </span>
             <input
               id={`typed-${supplier.id}-delivery`}

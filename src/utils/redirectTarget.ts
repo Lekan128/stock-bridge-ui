@@ -1,5 +1,7 @@
 /** Where an authenticated user lands when there is nothing more specific to return to. */
 export const DEFAULT_AUTHENTICATED_PATH = '/app'
+/** Set-up after signup (SIGNUP_SETUP_PLAN.md step 3): where a new owner lands after Create account. */
+export const SETUP_PATH = '/app/setup'
 
 const REDIRECT_PARAM = 'redirect'
 

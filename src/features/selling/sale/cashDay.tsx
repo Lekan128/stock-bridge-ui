@@ -8,6 +8,7 @@ import { useApiQuery } from '@/data/useApiQuery'
 import { isAppError } from '@/types/api'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
+import { currencySign } from '@/utils/money'
 
 /** A drawer's day (API V97, selling till Step 13): the cash at one area of a branch. */
 export interface Drawer {
@@ -123,7 +124,7 @@ export function StartDayBar({ branchId, areaId, placeName }: { branchId: string;
         <MoneyInput
           id="start-day-cash"
           whole
-          placeholder="₦0"
+          placeholder={`${currencySign()}0`}
           value={amount}
           onValue={setAmount}
           className="h-10 w-28 rounded-md border border-neutral-300 bg-white px-2 text-right text-base font-semibold tabular-nums focus:border-primary-600 focus:outline-none"

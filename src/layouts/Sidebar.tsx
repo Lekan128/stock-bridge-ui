@@ -49,6 +49,8 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const showLabels = !collapsed || peek
   const { user, client, isPlatformOwner, isVendor, isSeller } = useAuth()
   const permissions = user?.type === 'tenant' ? user.permissions : []
+  // The marketplace is in Naira (V116): a company in another currency doesn't see it.
+  const inNaira = (client?.currency ?? 'NGN') === 'NGN'
   const { recordsSales } = useSellingPolicy()
   const workingBranch = useOptionalWorkingBranch()
   const isMultiBranch = workingBranch?.isMultiBranch ?? false
@@ -71,6 +73,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       ...group,
       items: group.items
         .filter((item) => !item.hideFromPlatformOwner || !isPlatformOwner)
+        .filter((item) => !item.nairaOnly || inNaira)
         .filter((item) => !item.recordsSalesOnly || recordsSales)
         .filter((item) => !item.multiBranchOnly || isMultiBranch)
         .filter((item) => !item.ticketsOnly || hasTickets)

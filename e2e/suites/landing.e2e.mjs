@@ -212,7 +212,7 @@ await check('the booked shop only sets a password; its Business ID is made for i
   await page.screenshot({ path: SHOTS + '5-signup.png', fullPage: true })
   await page.getByRole('button', { name: 'Create my account' }).tap()
 
-  const checklist = page.getByRole('region', { name: 'Set up your shop' })
+  const checklist = page.getByRole('region', { name: 'Set up your company' })
   await checklist.waitFor({ timeout: 15000 })
   const companyId = (await checklist.locator('.font-mono').first().textContent()).trim()
   assert(companyId === `e2e-landing-stores-${run}`, `company id ${companyId}`)

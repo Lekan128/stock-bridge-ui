@@ -94,6 +94,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { formatMoney } from '@/features/selling/money'
 import { UnitToggle } from '@/features/products/components/UnitToggle'
+import { currencySign } from '@/utils/money'
 
 const KNOWN_FIELDS = new Set<keyof ProductFormValues>([
   'name',
@@ -1977,7 +1978,7 @@ export function ProductFormPage() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-2">
                 <div className={pricesByBranch ? 'hidden' : 'flex-1'}>
                   <TextField
-                    label={priceUnitWord ? `Selling price (₦ per ${priceUnitWord})` : 'Selling price (₦)'}
+                    label={priceUnitWord ? `Selling price (${currencySign()} per ${priceUnitWord})` : `Selling price (${currencySign()})`}
                     inputMode="decimal"
                     hint={priceHint}
                     readOnly={!canChangePrices}
@@ -2022,7 +2023,7 @@ export function ProductFormPage() {
                 <div key={listId} className="sm:max-w-xs">
                   <TextField
                     id={`branch-price-${listId}`}
-                    label={`At ${names.join(', ')}${priceUnitWord ? ` (₦ per ${priceUnitWord})` : ' (₦)'}`}
+                    label={`At ${names.join(', ')}${priceUnitWord ? ` (${currencySign()} per ${priceUnitWord})` : ` (${currencySign()})`}`}
                     inputMode="decimal"
                     readOnly={!canChangePrices}
                     hint={
@@ -2051,7 +2052,7 @@ export function ProductFormPage() {
                 pack underneath: a seller who quotes ₦80,000 a bag can see at a glance whether the
                 ₦1,000 they just typed is the figure they meant. */}
             <TextField
-              label={stockUnitLabel ? `Unit price (₦ per ${stockUnitLabel})` : 'Unit price'}
+              label={stockUnitLabel ? `Unit price (${currencySign()} per ${stockUnitLabel})` : 'Unit price'}
               requiredMark
               inputMode="decimal"
               hint={
@@ -2069,7 +2070,7 @@ export function ProductFormPage() {
         {madeHere && madeWith.ingredients.length === 0 && (
           <TextField
             id="estimatedCost"
-            label="Rough cost to make one (₦, optional)"
+            label={`Rough cost to make one (${currencySign()}, optional)`}
             inputMode="decimal"
             hint="So the Sales page can show profit. Leave it empty if you don’t know."
             value={roughCost}
