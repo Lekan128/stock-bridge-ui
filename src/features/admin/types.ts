@@ -67,6 +67,13 @@ export interface SuperAdminClientDetail extends SuperAdminClientSummary {
    * before. Absent from an older API: read as false, so the offer never shows.
    */
   canBecomeDemo?: boolean
+  /** A demo only (API V114): when "Reset demo" last filled it. Absent or null: before versions were kept. */
+  demoFilledAt?: string | null
+  /**
+   * A demo only (API V114): its sample data was filled by an older version of the app than the one running (or before
+   * versions were kept). The screens are always current; a reset brings the data up to date.
+   */
+  demoFilledByOlderVersion?: boolean | null
 }
 
 /**
