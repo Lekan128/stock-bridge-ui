@@ -53,7 +53,7 @@ export function LoginPage() {
       navigate(redirectTo, { replace: true })
     } catch (err) {
       if (isAppError(err) && err.status === 401) {
-        setFormError('That Company ID, login or password is not right. Check them and try again.')
+        setFormError('That Business ID, login or password is not right. Check them and try again.')
       } else if (isAppError(err)) {
         setFormError(err.message)
       } else {
@@ -83,7 +83,7 @@ export function LoginPage() {
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         <TextField
-          label="Company ID"
+          label="Business ID"
           hint="The short ID your company was given at sign-up, like mama-tee-stores."
           autoComplete="organization"
           autoCapitalize="none"

@@ -102,7 +102,7 @@ export function AdminFirstWeekPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find a shop or Company ID"
+              placeholder="Find a shop or Business ID"
               className="min-h-10 w-56 rounded-md border border-neutral-200 bg-white px-3 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
             />
           </label>

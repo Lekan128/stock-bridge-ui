@@ -8,7 +8,7 @@ import type { Company } from '@/features/company/types'
  *
  * Deliberately a facts panel rather than disabled inputs: a greyed-out text box reads as
  * "you personally may not edit this", which is wrong — nobody can change these here, by design.
- * The Company ID in particular is worth showing to everyone: it is what a colleague has to be
+ * The Business ID in particular is worth showing to everyone: it is what a colleague has to be
  * told before they can log in.
  */
 export function CompanyAccountFacts({ company }: { company: Company }) {
@@ -23,7 +23,7 @@ export function CompanyAccountFacts({ company }: { company: Company }) {
       </div>
 
       <div>
-        <p className="text-xs text-neutral-500">Company ID</p>
+        <p className="text-xs text-neutral-500">Business ID</p>
         <p className="mt-0.5 font-mono text-sm font-medium break-all text-neutral-900">{company.clientIdentifier}</p>
         <p className="mt-1 text-xs text-neutral-500">
           Everyone at your company types this alongside their username to log in.

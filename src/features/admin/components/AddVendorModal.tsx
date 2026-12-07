@@ -149,7 +149,7 @@ export function AddVendorModal({ open, submitting, onCancel, onConfirm }: AddVen
           }}
         />
         <TextField
-          label="Company ID"
+          label="Business ID"
           name="new-vendor-client-identifier"
           value={clientIdentifier}
           onChange={(event) => {

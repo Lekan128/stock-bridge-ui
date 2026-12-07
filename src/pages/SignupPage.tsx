@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleCheck } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { ChevronDown, CircleCheck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { authApi } from '@/api/authApi'
 import { signupSchema, type SignupFormValues } from '@/auth/schemas'
 import { useAuth } from '@/auth/useAuth'
 import { AuthCard } from '@/components/AuthCard'
@@ -16,7 +17,9 @@ import { isAppError } from '@/types/api'
 import { DEFAULT_AUTHENTICATED_PATH } from '@/utils/redirectTarget'
 import { slugify } from '@/utils/slugify'
 import { welcomeStorage } from '@/utils/storage'
+import { guessCountry, PHONE_COUNTRIES, phoneCountry } from '@/utils/country'
 import { normaliseWhatsApp } from '@/utils/whatsappNumber'
+import type { BusinessIdCheck } from '@/types/auth'
 import { existingBrowserKey, visitorDemoMark } from '@/features/tryDemo/tryDemoApi'
 import { clearFromThisBrowser } from '@/features/tryDemo/leaveDemo'
 import { WHATSAPP_NUMBER } from '@/marketing/site'
@@ -29,8 +32,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * Sign-up (LANDING_PAGE_PLAN.md §4, step two: "the account, one field left").
  *
  * Arriving from the landing page's "Create your password", the business name and WhatsApp number
- * are already filled in (`?setup=&business=&whatsapp=`) and only the password is left. The Company
- * ID is generated from the name and shown, not asked for; the owner can change it. An email is
+ * are already filled in (`?setup=&business=&whatsapp=`) and only the password is left. The Business
+ * ID is generated from the name and shown, not asked for; the owner can change it. It is checked as
+ * they type (about half a second after they stop), and a taken one shows free ones to pick: the ID
+ * the form shows is the one they get, never a "-2" (owner, 2026-12-07). The WhatsApp number takes
+ * a country, guessed from the phone's time zone (SIGNUP_SETUP_PLAN.md). An email is
  * optional: the owner logs in with the phone number, or with the email if they add one.
  */
 export function SignupPage() {
@@ -51,6 +57,9 @@ export function SignupPage() {
 
   const [editingId, setEditingId] = useState(false)
   const [identifierEdited, setIdentifierEdited] = useState(false)
+  // What the server said about the ID the form shows: null until it answers (or when it can't).
+  const [idCheck, setIdCheck] = useState<BusinessIdCheck | null>(null)
+  const [country] = useState(guessCountry)
 
   const {
     register,
@@ -66,22 +75,51 @@ export function SignupPage() {
       name: prefilledName,
       clientIdentifier: slugify(prefilledName),
       phone: prefilledPhone,
+      phoneCountry: country.code,
       adminEmail: '',
       password: '',
     },
   })
 
   const clientIdentifier = watch('clientIdentifier')
+  const phoneCountryCode = watch('phoneCountry')
+  const idTaken = idCheck != null && !idCheck.available && idCheck.id === clientIdentifier
+
+  // Is the ID the form shows free? Asked once the typing stops, never at the end. A check that fails
+  // (offline, too many) says nothing: Create account asks the server again anyway.
+  useEffect(() => {
+    const id = clientIdentifier.trim()
+    if (!id) return
+    let current = true
+    const timer = window.setTimeout(() => {
+      authApi
+        .checkBusinessId({ id, country: country.code })
+        .then((answer) => {
+          if (current) setIdCheck(answer)
+        })
+        .catch(() => undefined)
+    }, 500)
+    return () => {
+      current = false
+      window.clearTimeout(timer)
+    }
+  }, [clientIdentifier, country.code])
+
+  function pickId(id: string) {
+    setValue('clientIdentifier', id, { shouldValidate: true })
+    setIdentifierEdited(true)
+    setIdCheck({ id, available: true, suggestions: [] })
+  }
 
   async function onSubmit(values: SignupFormValues) {
     setFormError(null)
     try {
       const tenantUser = await signup({
         name: values.name,
-        // Only a Company ID the owner chose is sent. A generated one is the server's to pick, so it
-        // can add -2 when another shop already has the name instead of refusing.
-        clientIdentifier: identifierEdited ? values.clientIdentifier || undefined : undefined,
-        phone: normaliseWhatsApp(values.phone) ?? values.phone,
+        // The Business ID the form showed, chosen or made from the name: a taken one is refused with
+        // free ones to pick, never given an ending the owner didn't see.
+        clientIdentifier: values.clientIdentifier || undefined,
+        phone: normaliseWhatsApp(values.phone, values.phoneCountry) ?? values.phone,
         adminEmail: values.adminEmail,
         password: values.password,
         setupRequestId,
@@ -93,7 +131,7 @@ export function SignupPage() {
       welcomeStorage.set({
         clientIdentifier: tenantUser.clientIdentifier,
         username: tenantUser.username,
-        phone: normaliseWhatsApp(values.phone) ?? undefined,
+        phone: normaliseWhatsApp(values.phone, values.phoneCountry) ?? undefined,
         fromSetup,
       })
       const demo = visitorDemoMark()
@@ -129,10 +167,17 @@ export function SignupPage() {
         return
       }
 
+      // Taken since it was checked (or never checked): the same box, with free ones to pick.
+      if (err.status === 409 && err.identifier) {
+        setIdCheck({ id: err.identifier, available: false, suggestions: err.suggestions ?? [] })
+        setFocus(editingId ? 'clientIdentifier' : 'name')
+        return
+      }
+
       const lower = err.message.toLowerCase()
       if (lower.includes('identifier')) {
         setEditingId(true)
-        setError('clientIdentifier', { message: 'Another business has this Company ID. Choose a different one.' })
+        setError('clientIdentifier', { message: 'Another business has this Business ID. Choose a different one.' })
         setFocus('clientIdentifier')
       } else if (lower.includes('whatsapp') || lower.includes('mobile number')) {
         setError('phone', { message: err.message })
@@ -211,36 +256,42 @@ export function SignupPage() {
               },
             })}
           />
-          {!editingId && (
-            <p className="mt-1.5 text-xs text-neutral-500">
-              {clientIdentifier ? (
-                <>
-                  Your Company ID will be <span className="font-mono font-medium text-neutral-800">{clientIdentifier}</span>
-                  . Your staff type it to log in.{' '}
-                </>
-              ) : (
-                'Your Company ID is made from this name. Your staff type it to log in. '
-              )}
-              <button
-                type="button"
-                onClick={() => setEditingId(true)}
-                className="font-medium text-primary-600 hover:underline"
-              >
-                Change
-              </button>
-            </p>
-          )}
+          {!editingId &&
+            (idTaken ? (
+              <TakenId id={clientIdentifier} suggestions={idCheck.suggestions} onPick={pickId} onTypeOwn={() => setEditingId(true)} />
+            ) : (
+              <p className="mt-1.5 text-xs text-neutral-500">
+                {clientIdentifier ? (
+                  <>
+                    Your Business ID will be <span className="font-mono font-medium text-neutral-800">{clientIdentifier}</span>
+                    . Your staff type it to log in.{' '}
+                  </>
+                ) : (
+                  'Your Business ID is made from this name. Your staff type it to log in. '
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditingId(true)}
+                  className="font-medium text-primary-600 hover:underline"
+                >
+                  Change
+                </button>
+              </p>
+            ))}
         </div>
         {editingId && (
-          <TextField
-            label="Company ID"
-            hint="Your staff type this to log in. Lowercase letters, numbers and hyphens."
-            autoFocus
-            autoCapitalize="none"
-            spellCheck={false}
-            error={errors.clientIdentifier?.message}
-            {...register('clientIdentifier', { onChange: () => setIdentifierEdited(true) })}
-          />
+          <div>
+            <TextField
+              label="Business ID"
+              hint="Your staff type this to log in. Lowercase letters, numbers and hyphens."
+              autoFocus
+              autoCapitalize="none"
+              spellCheck={false}
+              error={errors.clientIdentifier?.message}
+              {...register('clientIdentifier', { onChange: () => setIdentifierEdited(true) })}
+            />
+            {idTaken && <TakenId id={clientIdentifier} suggestions={idCheck.suggestions} onPick={pickId} />}
+          </div>
         )}
         <TextField
           label="Email"
@@ -250,15 +301,11 @@ export function SignupPage() {
           error={errors.adminEmail?.message}
           {...register('adminEmail')}
         />
-        <TextField
-          label="WhatsApp number"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="0803 123 4567"
-          hint="We message you here to load your products. You can log in with it too."
+        <WhatsAppNumberField
+          countryField={register('phoneCountry')}
+          phoneField={register('phone')}
+          countryCode={phoneCountryCode}
           error={errors.phone?.message}
-          {...register('phone')}
         />
         <PasswordField
           label="Password"
@@ -281,5 +328,126 @@ export function SignupPage() {
         </Button>
       </form>
     </AuthCard>
+  )
+}
+
+/**
+ * A Business ID that another business has (owner, 2026-12-07): said under the name, with free ones
+ * to tap. None of them end in a number; the server checked each one.
+ */
+function TakenId({
+  id,
+  suggestions,
+  onPick,
+  onTypeOwn,
+}: {
+  id: string
+  suggestions: string[]
+  onPick: (id: string) => void
+  onTypeOwn?: () => void
+}) {
+  return (
+    <div role="status" className="mt-2 flex flex-col gap-2 rounded-md border border-warning-200 bg-warning-50 px-3 py-2.5">
+      <p className="text-sm text-warning-800">
+        <span className="font-mono font-semibold">{id}</span> is already another business’s ID.{' '}
+        {suggestions.length > 0 ? 'Pick one of these' : 'Type a different one'}
+        {onTypeOwn && suggestions.length > 0 && (
+          <>
+            , or{' '}
+            <button type="button" onClick={onTypeOwn} className="font-medium text-primary-700 underline">
+              type your own
+            </button>
+          </>
+        )}
+        {onTypeOwn && suggestions.length === 0 && (
+          <>
+            {' '}
+            <button type="button" onClick={onTypeOwn} className="font-medium text-primary-700 underline">
+              here
+            </button>
+          </>
+        )}
+        .
+      </p>
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => onPick(suggestion)}
+              className="min-h-9 rounded-md border border-neutral-300 bg-white px-3 font-mono text-sm font-medium text-neutral-900 hover:border-primary-600 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
+            >
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The WhatsApp number with its country beside it: guessed from the phone's time zone, changeable,
+ * and a number typed with + is read as it is whatever the country says.
+ */
+function WhatsAppNumberField({
+  countryField,
+  phoneField,
+  countryCode,
+  error,
+}: {
+  countryField: UseFormRegisterReturn<'phoneCountry'>
+  phoneField: UseFormRegisterReturn<'phone'>
+  countryCode: string
+  error?: string
+}) {
+  const country = phoneCountry(countryCode)
+  const example = country.example
+  const describedBy = error ? 'signup-phone-error' : 'signup-phone-hint'
+  return (
+    <div>
+      <label htmlFor="signup-phone" className="mb-1.5 block text-sm font-medium text-neutral-700">
+        WhatsApp number
+      </label>
+      <div className="flex gap-2">
+        {/* The code alone shows ("+250"); the country names are in the list it opens. */}
+        <div className="relative flex shrink-0 items-center gap-1 rounded-md border border-neutral-200 bg-white px-3 text-sm text-neutral-900 focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100">
+          <span aria-hidden="true">+{country.callingCode}</span>
+          <ChevronDown className="h-4 w-4 text-neutral-500" aria-hidden="true" />
+          <select aria-label="Country" className="absolute inset-0 cursor-pointer opacity-0" {...countryField}>
+            {PHONE_COUNTRIES.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.name} +{option.callingCode}
+              </option>
+            ))}
+          </select>
+        </div>
+        <input
+          id="signup-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          placeholder={example}
+          aria-invalid={!!error || undefined}
+          aria-describedby={describedBy}
+          className={`w-full min-w-0 rounded-md border px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-2 focus:outline-none ${
+            error
+              ? 'border-danger-300 focus:border-danger-500 focus:ring-danger-100'
+              : 'border-neutral-200 focus:border-primary-500 focus:ring-primary-100'
+          }`}
+          {...phoneField}
+        />
+      </div>
+      {error ? (
+        <p id="signup-phone-error" role="alert" className="mt-1.5 text-xs text-danger-600">
+          {error}
+        </p>
+      ) : (
+        <p id="signup-phone-hint" className="mt-1.5 text-xs text-neutral-500">
+          We message you here to load your products. You can log in with it too.
+        </p>
+      )}
+    </div>
   )
 }

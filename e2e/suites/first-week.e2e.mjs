@@ -83,7 +83,7 @@ async function ownerPhone() {
   return context
 }
 
-await check('a new owner sees the setup checklist: the Company ID, how they log in, and four things to do', async () => {
+await check('a new owner sees the setup checklist: the Business ID, how they log in, and four things to do', async () => {
   const context = await ownerPhone()
   const page = await context.newPage()
   await page.goto(`${UI}/app`)
@@ -192,7 +192,7 @@ await check('the first-week list shows the shop activated and writes the message
   await page.getByLabel('Password').fill(PASSWORD)
   await page.getByRole('button', { name: 'Log in' }).click()
   await page.getByRole('link', { name: 'First Week' }).click()
-  await page.getByPlaceholder('Find a shop or Company ID').fill(companyId)
+  await page.getByPlaceholder('Find a shop or Business ID').fill(companyId)
   const row = page.getByRole('listitem').filter({ hasText: SHOP })
   await row.waitFor()
   await row.getByText('Activated', { exact: true }).waitFor()
@@ -201,7 +201,7 @@ await check('the first-week list shows the shop activated and writes the message
   const [chat] = await Promise.all([context.waitForEvent('page'), row.getByRole('link', { name: 'Send on WhatsApp' }).click()])
   await chat.waitForURL(/wa\.me/)
   const text = decodeURIComponent(chat.url())
-  assert(text.startsWith(`https://wa.me/${e164.slice(1)}?text=Hello ${SHOP}, welcome to Procurepaddy. Your Company ID is ${companyId}`), text)
+  assert(text.startsWith(`https://wa.me/${e164.slice(1)}?text=Hello ${SHOP}, welcome to Procurepaddy. Your Business ID is ${companyId}`), text)
   await chat.close()
   // Welcome sent; the next one due is "products are in", with the real count.
   await row.getByText(/your 1 product is in Procurepaddy/).waitFor()
@@ -227,7 +227,7 @@ await check('axe finds nothing on the checklist or the first-week page (the list
   await adminPage.getByLabel('Password').fill(PASSWORD)
   await adminPage.getByRole('button', { name: 'Log in' }).click()
   await adminPage.getByRole('link', { name: 'First Week' }).click()
-  await adminPage.getByPlaceholder('Find a shop or Company ID').fill(companyId)
+  await adminPage.getByPlaceholder('Find a shop or Business ID').fill(companyId)
   await adminPage.getByRole('listitem').filter({ hasText: SHOP }).waitFor()
   // The list dims while a search loads; scan the settled page, not the fade.
   await adminPage.waitForFunction(() => document.querySelectorAll('li').length > 0 && !document.querySelector('ul.opacity-60'))

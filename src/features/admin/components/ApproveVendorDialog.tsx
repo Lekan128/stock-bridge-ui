@@ -130,7 +130,7 @@ export function ApproveVendorDialog({
           hint="What they will type at login. Their email address is the usual choice."
         />
         <TextField
-          label="Company ID"
+          label="Business ID"
           name="vendor-client-identifier"
           value={clientIdentifier}
           onChange={(event) => setClientIdentifier(event.target.value)}

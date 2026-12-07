@@ -1192,7 +1192,7 @@ export function AppRoutes() {
           <Route path="profile" element={<ProfilePage />} />
           {/* Deliberately ungated, mirroring the backend: GET /api/company carries no
             @PreAuthorize, so a storekeeper can read their company's details (including the
-            Company ID they need to onboard a colleague) even though only an OWNER can change
+            Business ID they need to onboard a colleague) even though only an OWNER can change
             them. The page gates the edit form on MANAGE_COMPANY_PROFILE instead. */}
           <Route path="company" element={<CompanySettingsPage />} />
           <Route

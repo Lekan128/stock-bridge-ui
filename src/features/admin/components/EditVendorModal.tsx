@@ -33,7 +33,7 @@ export interface EditVendorModalProps {
  * on every save.
  *
  * <h2>What is deliberately absent</h2>
- * No username, no password, no Company ID. Changing a credential on a customer's only login, or
+ * No username, no password, no Business ID. Changing a credential on a customer's only login, or
  * renaming the ID every one of their users types to sign in, are not metadata edits — the server's
  * `UpdateVendorRequest` has no component for any of them either. Suspension is likewise not here:
  * a vendor is a client, and Tenants → detail already suspends any client, with the email that goes
@@ -162,7 +162,7 @@ export function EditVendorModal({ vendorId, submitting, onCancel, onConfirm }: E
       {vendor && (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-neutral-600">
-            Company ID <span className="font-mono">{vendor.slug}</span> and their login are not
+            Business ID <span className="font-mono">{vendor.slug}</span> and their login are not
             editable here.
           </p>
 
