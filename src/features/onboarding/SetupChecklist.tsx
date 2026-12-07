@@ -83,7 +83,7 @@ export function SetupChecklist() {
           <p className="mt-1 text-sm text-neutral-600">
             {companyId && (
               <>
-                Company ID <span className="font-mono font-semibold text-neutral-900">{companyId}</span>: your staff type it
+                Business ID <span className="font-mono font-semibold text-neutral-900">{companyId}</span>: your staff type it
                 to log in.
               </>
             )}

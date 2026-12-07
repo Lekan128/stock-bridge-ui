@@ -83,7 +83,7 @@ export function AdminVendorWaitlistPage() {
     try {
       const vendor = await superAdminApiClient.approveVendorApplication(approveTarget.id, values)
       showToast(
-        `${vendor.name} approved. They can sign in as “${vendor.username}” with Company ID “${vendor.slug}”.`,
+        `${vendor.name} approved. They can sign in as “${vendor.username}” with Business ID “${vendor.slug}”.`,
         'success',
       )
       setApproveTarget(null)

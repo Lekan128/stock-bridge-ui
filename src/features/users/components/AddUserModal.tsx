@@ -107,7 +107,7 @@ export function AddUserModal({ onClose, onSuccess }: AddUserModalProps) {
         <TextField
           label="Username"
           autoComplete="off"
-          hint="Can be an email or any username — this is what they'll use to log in along with your Company ID"
+          hint="Can be an email or any username — this is what they'll use to log in along with your Business ID"
           error={errors.username?.message}
           {...register('username')}
         />

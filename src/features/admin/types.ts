@@ -650,7 +650,7 @@ export interface CreateVendorPayload {
  * pre-filled with what is currently on file, or saving it will erase whatever it did not show.
  *
  * Deliberately carries no credentials and no `clientIdentifier`. Changing a username or password
- * is a credential act on a customer's only login; renaming a company ID logs out every user of it.
+ * is a credential act on a customer's only login; renaming a Business ID logs out every user of it.
  * Both live elsewhere on purpose — see the server's `UpdateVendorRequest`.
  */
 export interface UpdateVendorPayload {

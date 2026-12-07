@@ -132,7 +132,7 @@ export function EditUserModal({ user, onClose, onSuccess }: EditUserModalProps) 
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         {/* What they type to sign in (owner, 2026-11-01: "the username is not even showing"): the username, or the
-            email or phone below, with the Company ID. */}
+            email or phone below, with the Business ID. */}
         <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-700" data-signs-in>
           Signs in as <span className="font-semibold text-neutral-900">{user.username}</span>
           {client?.identifier && (

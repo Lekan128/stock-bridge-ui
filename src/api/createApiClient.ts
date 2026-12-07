@@ -135,7 +135,21 @@ function normalizeResponseBody(status: number, responseData: unknown): AppError 
     const requestedQuantity = typeof data.requestedQuantity === 'number' ? data.requestedQuantity : undefined
     // A waybill's 409 also names the product it was short of (multiple branches).
     const productId = typeof data.productId === 'string' ? data.productId : undefined
-    return { status, message: data.message, availableQuantity, requestedQuantity, ...(productId ? { productId } : {}) }
+    // Sign-up's taken Business ID names itself and comes with free ones to pick (BusinessIds).
+    const identifier = typeof data.identifier === 'string' ? data.identifier : undefined
+    const suggestions =
+      Array.isArray(data.suggestions) && data.suggestions.every((s: unknown) => typeof s === 'string')
+        ? (data.suggestions as string[])
+        : undefined
+    return {
+      status,
+      message: data.message,
+      availableQuantity,
+      requestedQuantity,
+      ...(productId ? { productId } : {}),
+      ...(identifier ? { identifier } : {}),
+      ...(suggestions ? { suggestions } : {}),
+    }
   }
 
   if (data && (typeof data.title === 'string' || typeof data.detail === 'string' || Array.isArray(data.errors))) {

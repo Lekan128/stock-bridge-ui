@@ -1,6 +1,7 @@
 import { api } from '@/api/client'
 import type {
   AuthTokens,
+  BusinessIdCheck,
   ClientSignupRequest,
   PasswordResetAccount,
   TenantLoginRequest,
@@ -18,6 +19,12 @@ export const authApi = {
 
   signup: (payload: ClientSignupRequest) =>
     api.post<TenantLoginResponse>('/api/clients/signup', payload, { public: true }).then((r) => r.data),
+
+  /** Whether a Business ID is free, as the sign-up form is typed; a taken one comes with free ones to pick. */
+  checkBusinessId: (payload: { id: string; country?: string }) =>
+    api
+      .post<BusinessIdCheck>('/api/clients/signup/business-id', payload, { public: true })
+      .then((r) => r.data),
 
   /**
    * Self-service password reset (PASSWORD_RESET_PLAN.md). All three are `public`: the caller has

@@ -180,9 +180,9 @@ export interface StoredWelcome {
 }
 
 /**
- * The welcome card on the dashboard after sign-up (LANDING_PAGE_PLAN.md §4: "Your Company ID is
+ * The welcome card on the dashboard after sign-up (LANDING_PAGE_PLAN.md §4: "Your Business ID is
  * mama-tee-stores; you'll use it to log in staff"). Kept until the owner dismisses it, on this
- * device only: it is a reminder, and the Company ID is also in Settings.
+ * device only: it is a reminder, and the Business ID is also in Settings.
  */
 export const welcomeStorage = {
   get: (): StoredWelcome | null => {

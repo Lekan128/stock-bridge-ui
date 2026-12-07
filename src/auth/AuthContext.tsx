@@ -129,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Only a REFUSED refresh ends the session. One that got no answer — no signal, a dead spot, the
   // API waking from a cold start — used to land in the same catch and log the user out, so opening
   // the app at the gate with one bar of signal threw away a working login and sent the storekeeper
-  // back to the login screen to re-type their Company ID. Now the remembered session is restored,
+  // back to the login screen to re-type their Business ID. Now the remembered session is restored,
   // the workspace opens, and the refresh is retried quietly until the network answers.
   useEffect(() => {
     setAuthFailureHandler(clearSessionState)

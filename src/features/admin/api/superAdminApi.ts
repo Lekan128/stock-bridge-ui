@@ -313,7 +313,7 @@ export const superAdminApiClient = {
    *
    * ⚠️ REPLACE semantics: the server writes every field as sent, so anything omitted is stored as
    * NULL. Always send the complete current state, not a diff. Touches no credentials and cannot
-   * rename the Company ID — see `UpdateVendorPayload`.
+   * rename the Business ID — see `UpdateVendorPayload`.
    */
   updateVendor: (id: string, payload: UpdateVendorPayload) =>
     superAdminApi.put<SuperAdminVendorDetail>(`/api/superadmin/vendors/${id}`, payload).then((r) => r.data),
