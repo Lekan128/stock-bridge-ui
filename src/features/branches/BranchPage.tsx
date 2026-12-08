@@ -2,7 +2,7 @@ import { BranchSellingPanel } from '@/features/selling/bills/BranchSellingPanel'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { PageTrail } from '@/features/settings/parts'
 import { Button } from '@/components/Button'
 import { api } from '@/api/client'
 import { useApiQuery } from '@/data/useApiQuery'
@@ -78,7 +78,7 @@ export function BranchPage() {
   const areaCount = branch.areas?.filter((area) => area.active).length ?? 0
   const tabLabel: Record<Tab, string> = {
     areas: `Areas${areaCount > 1 ? ` · ${areaCount}` : ''}`,
-    accounts: `Accounts${accountCount ? ` · ${accountCount}` : ''}`,
+    accounts: `Payment accounts${accountCount ? ` · ${accountCount}` : ''}`,
     products: `Products${products.data ? ` · ${formatNumber(products.data.totalElements)}` : ''}`,
     selling: 'Selling',
   }
@@ -87,17 +87,21 @@ export function BranchPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2">
-          {isMultiBranch && (
-            <Link to="/app/company/branches" aria-label="All branches" className="mt-0.5 rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100">
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
-          )}
           <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-neutral-900">
-              <span className="truncate">{branch.name}</span>
-              {branch.main && isMultiBranch && <span className="rounded bg-primary-100 px-1.5 text-xs font-medium text-primary-800">Main</span>}
-              {!branch.active && <span className="rounded bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600">Closed</span>}
-            </h1>
+            {/* Where you are (SETTINGS_WAYFINDING_PLAN.md §4.3): Settings › Branches › Head Office. */}
+            <PageTrail
+              parents={[
+                { label: 'Settings', to: '/app/settings' },
+                { label: 'Branches', to: '/app/company/branches' },
+              ]}
+              title={branch.name}
+              badges={
+                <>
+                  {branch.main && isMultiBranch && <span className="rounded bg-primary-100 px-1.5 text-xs font-medium text-primary-800">Main</span>}
+                  {!branch.active && <span className="rounded bg-neutral-100 px-1.5 text-xs font-medium text-neutral-600">Closed</span>}
+                </>
+              }
+            />
             {(branch.address || branch.phone) && (
               <p className="text-sm text-neutral-500">{[branch.address, branch.phone].filter(Boolean).join(' · ')}</p>
             )}

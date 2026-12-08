@@ -1,3 +1,4 @@
+import { PageTrail } from '@/features/settings/parts'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '@/components/Button'
 import { ErrorState } from '@/components/ErrorState'
@@ -124,7 +125,7 @@ export function ProductSkuSettingsPage() {
     try {
       const updated = await productsApi.updateSkuSettings({ enabled, pattern, resetCadence })
       setSettings(updated)
-      showToast('SKU settings saved.', 'success')
+      showToast('Automatic SKUs saved.', 'success')
     } catch (err) {
       setFormError(isAppError(err) ? err.message : 'Something went wrong. Please try again.')
     } finally {
@@ -135,11 +136,11 @@ export function ProductSkuSettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">SKU settings</h1>
+        {/* "Automatic SKUs", the same words as its line in Settings (SETTINGS_WAYFINDING_PLAN.md §4.4). */}
+        <PageTrail parents={[{ label: 'Settings', to: '/app/settings' }]} title="Automatic SKUs" />
         <p className="text-sm text-neutral-500">
-          Turn on automatic SKU generation and choose the pattern new products get their code from.
-          Off by default — existing products, and anything created while this is off, keep whatever
-          SKU was typed in.
+          The code on each product’s label, made for you. Choose how new products get theirs. Products you already
+          have, and anything added while this is off, keep the SKU that was typed in.
         </p>
       </div>
 
@@ -167,8 +168,8 @@ export function ProductSkuSettingsPage() {
             <span>
               <span className="block text-sm font-medium text-neutral-900">Generate SKUs automatically</span>
               <span className="block text-sm text-neutral-500">
-                When on, the SKU field is filled in for you on every new product and locked — nobody
-                can type their own SKU on the add-product form or in a bulk upload while this is on.
+                When on, a new product with no SKU gets one from the pattern below. A SKU someone
+                types, or a code in a bulk upload, is kept.
               </span>
             </span>
           </label>

@@ -207,6 +207,37 @@ await check('new product: typing is saved and picked up after a reload, with the
   assert((await descriptionBox().inputValue()) === 'Abakaliki, 50 kg bags', 'description not restored')
 })
 
+await check('new product: its units, where stock-outs start and what it is counted in come back after a reload', async () => {
+  // Owner, 2026-12-08: "Also used in" and "Counted in" weren't part of the draft.
+  const toUnits = () => page.getByRole('button', { name: /^2\s*Units/ }).or(page.getByRole('button', { name: /^Units/ })).first().click()
+  await toUnits()
+  const units = page.locator('[data-product-units]')
+  await units.getByRole('heading', { name: 'Also used in' }).waitFor()
+  await units.getByRole('button', { name: 'Add a unit' }).click()
+  await units.getByRole('group', { name: 'Add a unit' }).getByRole('button', { name: 'Derica', exact: true }).click()
+  await units.getByLabel(/^How much one Derica holds/).fill('6')
+  await units.getByLabel('Stock out opens in').selectOption({ label: 'Derica' })
+  const countIn = units.getByRole('group', { name: 'Count in' })
+  const derica = countIn.getByRole('button', { name: /^Derica$/ })
+  // Counted in Derica only: untick the others that a count opens in by itself.
+  for (const button of await countIn.getByRole('button').all()) {
+    if ((await button.getAttribute('aria-pressed')) === 'true' && !/^Derica$/.test((await button.innerText()).trim())) await button.click()
+  }
+  if ((await derica.getAttribute('aria-pressed')) !== 'true') await derica.click()
+  const pressed = async () =>
+    (await Promise.all((await countIn.getByRole('button').all()).map(async (b) => ((await b.getAttribute('aria-pressed')) === 'true' ? (await b.innerText()).trim() : null)))).filter(Boolean)
+  const before = await pressed()
+  await sleep(1200)
+  await page.reload()
+  await page.getByText(/Picked up your draft from/).waitFor()
+  await toUnits()
+  await units.getByRole('heading', { name: 'Also used in' }).waitFor()
+  assert((await units.getByLabel(/^How much one Derica holds/).inputValue()) === '6', 'Derica not kept')
+  assert((await units.getByLabel('Stock out opens in').inputValue()) === 'Derica', 'stock out not kept in Derica')
+  const after = await pressed()
+  assert(JSON.stringify(after) === JSON.stringify(before), `counted in ${JSON.stringify(after)}, was ${JSON.stringify(before)}`)
+})
+
 await check('new product: offline the button reads "Create when online" and is disabled', async () => {
   await goOffline()
   await page.reload()

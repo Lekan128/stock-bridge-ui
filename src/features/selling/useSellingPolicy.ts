@@ -12,6 +12,8 @@ export interface SellingPolicy {
   sellsMadeHere: boolean
   /** Step 13: cashiers start and close their drawers. Off: nothing of it shows anywhere. */
   countsCash: boolean
+  /** V118: "Bills (pay later)" - a branch with no tables opens Record a sale on Bills. Tables keep their bills anyway. */
+  keepsBills: boolean
   /**
    * Whether the switch has been read yet. A screen that exists only for selling waits for this
    * rather than saying "selling isn't on" for the moment before it knows.
@@ -44,6 +46,7 @@ export function useSellingPolicy(): SellingPolicy {
     recordsSales: sellsStock,
     sellsMadeHere: sellsStock && data?.sellsMadeHere === true,
     countsCash: sellsStock && data?.countsCash === true,
+    keepsBills: sellsStock && data?.keepsBills === true,
     // V99: the categories whose products are sides on a table's bill.
     sideCategoryIds: data?.sideCategoryIds ?? [],
     // A failed first read counts as known: the screen then says selling is off, rather than staying blank.

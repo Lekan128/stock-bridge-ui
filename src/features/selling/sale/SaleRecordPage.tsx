@@ -53,7 +53,7 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
   const settled = sale?.cancelState === 'CANCELLED' || live === 0 || sale?.cancelState === 'REQUESTED'
 
   function back() {
-    if (nav.quick) navigate(nav.tables)
+    if (nav.quick) navigate(nav.home)
     else if (location.key !== 'default') navigate(-1)
     else navigate(permissions.includes(PERMISSIONS.VIEW_ANALYTICS) ? '/app/sales' : '/app/sell/today')
   }

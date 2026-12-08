@@ -261,6 +261,8 @@ const ProfilePage = lazy(() =>
 )
 const UsersPage = lazy(() => import('@/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 const RolesPage = lazy(() => import('@/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const SearchPage = lazy(() => import('@/features/search/SearchPage').then((m) => ({ default: m.SearchPage })))
 const CompanySettingsPage = lazy(() =>
   import('@/pages/CompanySettingsPage').then((m) => ({
     default: m.CompanySettingsPage,
@@ -1212,6 +1214,10 @@ export function AppRoutes() {
             Business ID they need to onboard a colleague) even though only an OWNER can change
             them. The page gates the edit form on MANAGE_COMPANY_PROFILE instead. */}
           <Route path="company" element={<CompanySettingsPage />} />
+          {/* Settings: the map of every setting (SETTINGS_WAYFINDING_PLAN.md §4.1). Open to everyone, like Company: someone
+            who can't change a line sees On or Off and who sets it. */}
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="search" element={<SearchPage />} />
           <Route
             path="company/branches"
             element={

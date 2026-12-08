@@ -5,10 +5,14 @@ import { MAX_QUICK_TABS, MODES, type Mode } from '@/features/quick/quickTabs'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 
 /** The buttons a role allows at this company: the same rules quick mode uses, for every branch. */
-export function quickButtonsFor(permissions: string[], company: { sells: boolean; tables: boolean; tickets: boolean; areas: boolean }): Mode[] {
+export function quickButtonsFor(
+  permissions: string[],
+  company: { sells: boolean; tables: boolean; bills: boolean; tickets: boolean; areas: boolean },
+): Mode[] {
   const has = (code: string) => permissions.includes(code)
   const allowed: Record<Mode, boolean> = {
     tables: company.sells && company.tables && has(PERMISSIONS.STOCK_OUT),
+    bills: company.sells && company.bills && has(PERMISSIONS.STOCK_OUT),
     tickets: company.tickets && has(PERMISSIONS.VIEW_PRODUCTS),
     sell: company.sells && has(PERMISSIONS.STOCK_OUT),
     in: has(PERMISSIONS.STOCK_IN),
@@ -42,11 +46,12 @@ export function QuickModeFields({
   onTabs: (tabs: Mode[]) => void
 }) {
   const branch = useOptionalWorkingBranch()
-  const { recordsSales } = useSellingPolicy()
+  const { recordsSales, keepsBills } = useSellingPolicy()
   const branches = branch?.branches ?? []
   const available = quickButtonsFor(permissions, {
     sells: recordsSales,
     tables: branches.some((one) => (one.tables?.length ?? 0) > 0),
+    bills: keepsBills || branches.some((one) => (one.tables?.length ?? 0) > 0),
     tickets: branches.some((one) => one.ticketsOn),
     areas: branches.some((one) => hasAreas(one)),
   })

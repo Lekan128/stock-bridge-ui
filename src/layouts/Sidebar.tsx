@@ -3,9 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth'
 import { Logo } from '@/components/Logo'
-import { NAV_GROUPS, type NavGroup, type NavItem } from '@/layouts/navConfig'
-import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
-import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
+import { type NavGroup, type NavItem } from '@/layouts/navConfig'
+import { useNavAccess, visibleNavGroups } from '@/layouts/navAccess'
 
 export interface SidebarProps {
   collapsed: boolean
@@ -20,6 +19,9 @@ const itemClassName = (isActive: boolean) =>
   `group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${
     isActive ? 'bg-primary-100 text-primary-900' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900'
   }`
+
+/** ⌘ on a Mac, Ctrl elsewhere, as the key itself says. */
+const ON_A_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 
 /** How long the pointer rests on the collapsed strip before it opens: Baymard's 300-500 ms, at the calm end. */
 const PEEK_OPEN_MS = 500
@@ -47,40 +49,9 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
     setPeek(false)
   }, [collapsed])
   const showLabels = !collapsed || peek
-  const { user, client, isPlatformOwner, isVendor, isSeller } = useAuth()
-  const permissions = user?.type === 'tenant' ? user.permissions : []
-  // The marketplace is in Naira (V116): a company in another currency doesn't see it.
-  const inNaira = (client?.currency ?? 'NGN') === 'NGN'
-  const { recordsSales } = useSellingPolicy()
-  const workingBranch = useOptionalWorkingBranch()
-  const isMultiBranch = workingBranch?.isMultiBranch ?? false
-  const hasTickets = (workingBranch?.branches ?? []).some((branch) => branch.ticketsOn)
-
-  // Two independent kinds of filter, and they are not interchangeable.
-  //
-  // The three group flags are about the COMPANY — is it the platform owner, does it sell, is
-  // it a vendor — and none of them can be a permission: permissions hang off global roles, so
-  // every tenant's OWNER holds MANAGE_MARKETPLACE* and MANAGE_DELIVERY_ADDRESSES whatever kind
-  // of company they work for. See NavGroup for each flag's reasoning.
-  //
-  // The item filter is about the USER — which of this group's screens is their job. Both are
-  // needed and neither is sufficient; this mirrors the two independent gates the API puts on
-  // the same routes.
-  const groups: NavGroup[] = NAV_GROUPS.filter((group) => !group.platformOwnerOnly || isPlatformOwner)
-    .filter((group) => !group.sellerOnly || isSeller)
-    .filter((group) => !group.hideFromVendors || !isVendor)
-    .map((group) => ({
-      ...group,
-      items: group.items
-        .filter((item) => !item.hideFromPlatformOwner || !isPlatformOwner)
-        .filter((item) => !item.nairaOnly || inNaira)
-        .filter((item) => !item.recordsSalesOnly || recordsSales)
-        .filter((item) => !item.multiBranchOnly || isMultiBranch)
-        .filter((item) => !item.ticketsOnly || hasTickets)
-        .filter((item) => !item.anyOfPermissions || item.anyOfPermissions.some((code) => permissions.includes(code)))
-        .filter((item) => !item.requiredPermission || permissions.includes(item.requiredPermission)),
-    }))
-    .filter((group) => group.items.length > 0)
+  // Who sees what: the same answer Search uses (navAccess.ts), so the two never disagree.
+  const groups: NavGroup[] = visibleNavGroups(useNavAccess())
+  const { client } = useAuth()
 
   function renderItem(item: NavItem, showLabels: boolean) {
     // The marketplace link leaves the workspace entirely, so NavLink's active state would be
@@ -131,6 +102,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       >
         <item.icon className="h-5 w-5 shrink-0" />
         {showLabels && <span className="truncate">{item.label}</span>}
+        {/* A laptop's key for it; a phone has no keyboard to press it on. */}
+        {showLabels && item.shortcut && (
+          <kbd className="ml-auto hidden shrink-0 rounded border border-neutral-300 px-1.5 font-sans text-xs leading-5 text-neutral-500 md:inline">
+            {ON_A_MAC ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        )}
       </NavLink>
     )
   }

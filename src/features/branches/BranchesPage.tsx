@@ -1,3 +1,4 @@
+import { PageTrail } from '@/features/settings/parts'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -66,7 +67,7 @@ export function BranchesPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-neutral-900">Branches</h1>
+          <PageTrail parents={[{ label: 'Settings', to: '/app/settings' }]} title="Branches" />
           <p className="mt-1 text-sm text-neutral-600">
             {isMultiBranch
               ? 'Each branch has its own products and counts its own stock. Prices and suppliers are shared by all of them.'

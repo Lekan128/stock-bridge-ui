@@ -1,44 +1,56 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { BRANCHES_KEY } from '@/features/branches/BranchProvider'
-import { Button } from '@/components/Button'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
+import { Button } from '@/components/Button'
 import { useToast } from '@/components/useToast'
+import { BRANCHES_KEY } from '@/features/branches/BranchProvider'
+import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
+import { syncCatalog } from '@/features/catalog/catalogStore'
 import { formatDate } from '@/features/company/formatters'
 import { LegacyPriceReviewSheet } from '@/features/selling/components/LegacyPriceReviewSheet'
 import { PriceSheetLink } from '@/features/selling/components/PriceSheetLink'
 import { sellingApi } from '@/features/selling/sellingApi'
-import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
-import { syncCatalog } from '@/features/catalog/catalogStore'
+import type { SellingSettings } from '@/features/selling/types'
 import { useSellingSettings } from '@/features/selling/useSellingSettings'
+import { ReachTag, SettingLine, SettingSwitch, StatePill } from '@/features/settings/parts'
+import { SETTING_LINES, type SettingLineId } from '@/features/settings/settingsLines'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
 
 /**
- * "How you use your stock" on the Company page - the selling switch (`SELLING_PRICE_PLAN.md` §5.4).
+ * Settings → Selling (SETTINGS_WAYFINDING_PLAN.md §4.1; was "How you use your stock" on the Company page). The lines,
+ * in the order Settings shows them, with each description a picture from the work itself (§4.4).
  *
- * - The switch acts at once (no "are you sure"): on, a toast and one next step; off, a toast with
- *   Undo, because turning it off hides screens and deletes nothing.
- * - Owners only (MANAGE_COMPANY_PROFILE, as the API). Everyone else sees the state and who to ask.
- * - It edits a shared record, so it waits for a connection and says so (Pattern C part 5).
- * - Not rendered at all for a marketplace vendor, which cannot choose it.
+ * - A switch acts at once (no "are you sure"); turning something off hides screens and deletes nothing.
+ * - Company-wide: changed by whoever holds MANAGE_COMPANY_PROFILE, as the API. Everyone else sees On or Off; the page
+ *   says once who sets these.
+ * - A line that needs Record sales stays in its place, greyed, while it's off (perceived stability, §4.5).
+ * - Changing waits for a connection (Pattern C part 5).
+ *
+ * `slots` are the lines Settings builds from each branch (Tables, Tickets, Charges, Payment accounts, Categories),
+ * placed between the switches here so the order is the one people learn. Each line's name and description are in
+ * settingsLines.ts, which Search reads too.
  */
-export function SellingSettingsSection() {
+
+export function SellingLines({
+  slots,
+}: {
+  slots: { tables?: ReactNode; tickets?: ReactNode; charges?: ReactNode; accounts?: ReactNode; categories?: ReactNode }
+}) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const online = useOnlineStatus()
   const { data: settings, setData, refetch } = useSellingSettings()
   const { isMultiBranch } = useWorkingBranch()
-  // The settings screen always reads the switch afresh, rather than trusting the minute-old copy
-  // every other screen shares: this is where the owner checks what is true.
+  // Settings always reads the switches afresh, rather than trusting the minute-old copy every other screen shares:
+  // this is where people check what is true.
   useEffect(() => {
     refetch()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
 
   const permissions = user?.type === 'tenant' ? user.permissions : []
@@ -48,218 +60,162 @@ export function SellingSettingsSection() {
   if (!settings || !settings.available) return null
   const on = settings.sellsStock
   const reviewWaiting = on && canPrice && settings.legacyPriceCount > 0
+  const every = isMultiBranch ? <ReachTag>Every branch</ReachTag> : null
 
   async function change(next: boolean) {
     setSaving(true)
-    setError(null)
     try {
-      const updated = await sellingApi.update({ sellsStock: next, source: 'OWNER' })
-      setData(updated)
+      setData(await sellingApi.update({ sellsStock: next, source: 'OWNER' }))
       if (next) {
-        showToast('Selling is on. Products can now have a selling price.', 'success')
+        showToast('Record sales is on. Products can now have a selling price.', 'success')
       } else {
-        showToast('Selling is hidden. Your prices and sales are kept.', 'info', {
+        showToast('Record sales is off. Your prices and sales are kept.', 'info', {
           action: { label: 'Undo', onAction: () => void change(true) },
         })
       }
     } catch (err) {
-      setError(isAppError(err) ? err.message : "Couldn't change that. Try again.")
+      showToast(isAppError(err) ? err.message : "Couldn't change that. Try again.", 'error')
     } finally {
       setSaving(false)
     }
   }
 
-  const changedLine =
-    settings.changedAt && settings.changedByName
-      ? `${on ? 'Turned on' : 'Turned off'} by ${settings.changedByName}, ${formatDate(settings.changedAt)}`
-      : null
+  const changedLine = (at?: string, by?: string, state?: boolean) =>
+    at && by ? <p className="mt-1 text-xs text-neutral-500">{`${state ? 'Turned on' : 'Turned off'} by ${by}, ${formatDate(at)}`}</p> : null
+  const control = (id: string, value: boolean, flip: (next: boolean) => void, busy = false) =>
+    canChange ? <SettingSwitch id={id} on={value} disabled={busy || !online} onChange={flip} /> : <StatePill on={value} />
+  const needsSales = on ? null : <p className="mt-1 text-xs text-neutral-500">Comes with Record sales.</p>
 
   return (
-    <section aria-labelledby="selling-heading" className="flex flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5">
-      <h2 id="selling-heading" className="text-base font-semibold text-neutral-900">
-        How you use your stock
-      </h2>
-
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p id="sell-from-stock-label" className="text-sm font-medium text-neutral-900">
-            Sell from your stock
-          </p>
-          <p id="sell-from-stock-help" className="mt-0.5 max-w-prose text-sm text-neutral-500">
-            Give products a selling price, record sales, and see your sales and profit. Products you only use yourself
-            don't need a price.
-          </p>
-          {changedLine && <p className="mt-1 text-xs text-neutral-500">{changedLine}</p>}
-        </div>
-        {canChange ? (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={on}
-            aria-labelledby="sell-from-stock-label"
-            aria-describedby="sell-from-stock-help"
-            disabled={saving || !online}
-            onClick={() => void change(!on)}
-            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:outline-none ${
-              on ? 'bg-accent-600' : 'bg-neutral-300'
-            } ${saving || !online ? 'cursor-not-allowed opacity-50' : ''}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`}
-            />
-          </button>
-        ) : (
-          <span className="shrink-0 text-sm font-medium text-neutral-700">{on ? 'On' : 'Off'}</span>
+    <>
+      <SettingLine id="record-sales" aside={control('record-sales', on, (next) => void change(next), saving)}>
+        {every && <div className="mt-1.5">{every}</div>}
+        {changedLine(settings.changedAt, settings.changedByName, on)}
+        {/* The one next step once it is on: old prices waiting to be checked, or adding prices. */}
+        {on && canPrice && (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {reviewWaiting && !settings.legacyPricesDismissed ? (
+              <>
+                <span className="text-sm text-neutral-700">
+                  {settings.legacyPriceCount.toLocaleString()} product{settings.legacyPriceCount === 1 ? ' has' : 's have'} an old price
+                  from before.
+                </span>
+                <button type="button" onClick={() => setReviewOpen(true)} className="text-sm font-medium text-primary-600 hover:underline">
+                  Check old prices
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/app/products?price=none" className="text-sm font-medium text-primary-600 hover:underline">
+                  Add selling prices
+                </Link>
+                <PriceSheetLink>Or fill them in a sheet</PriceSheetLink>
+                {reviewWaiting && (
+                  <button type="button" onClick={() => setReviewOpen(true)} className="text-sm font-medium text-primary-600 hover:underline">
+                    Check old prices
+                  </button>
+                )}
+              </>
+            )}
+          </div>
         )}
-      </div>
+      </SettingLine>
 
-      {/* "Sell things you make" (selling till Step 4): beside selling, only while it is on. */}
-      {on && (
-        <MadeHereSwitch
-          on={settings.sellsMadeHere === true}
-          changedLine={
-            settings.madeHereChangedAt && settings.madeHereChangedByName
-              ? `${settings.sellsMadeHere ? 'Turned on' : 'Turned off'} by ${settings.madeHereChangedByName}, ${formatDate(settings.madeHereChangedAt)}`
-              : null
-          }
-          canChange={canChange}
-          online={online}
-          onChanged={(updated) => setData(updated)}
-        />
-      )}
+      <ToggleLine
+        id="sell-things-you-make"
+        value={settings.sellsMadeHere === true}
+        save={sellingApi.updateMadeHere}
+        onText="You can now add things you make."
+        offText="Things you make are hidden. Nothing is deleted."
+        reach={every}
+        changed={changedLine(settings.madeHereChangedAt, settings.madeHereChangedByName, settings.sellsMadeHere)}
+        {...{ on, canChange, online, setData, needsSales }}
+      />
 
-      {/* Prices per branch (BRANCH_PRICES_PLAN.md, V107): two or more branches only. */}
-      {on && isMultiBranch && (
-        <BranchPricesSwitch
-          on={settings.branchPrices === true}
-          canChange={canChange}
-          online={online}
-          onChanged={(updated) => {
-            setData(updated)
-            // Every product's price can change at some branch: the phone's copy catches up now.
-            void syncCatalog().catch(() => {})
-          }}
-        />
-      )}
+      {slots.tables}
 
-      {/* "Count cash at open and close" (selling till Step 13): off by default; with it off nothing of it shows. */}
-      {on && (
-        <MadeHereSwitch
-          id="counts-cash"
-          label="Count cash at open and close"
-          help="Cashiers start each drawer with the cash in it and close it by counting. Cash only: transfers and POS go straight to your accounts."
-          save={sellingApi.updateCountsCash}
-          onText="Cashiers will start and close their drawers."
-          offText="Drawers are no longer counted."
-          on={settings.countsCash === true}
-          changedLine={
-            settings.countsCashChangedAt && settings.countsCashChangedByName
-              ? `${settings.countsCash ? 'Turned on' : 'Turned off'} by ${settings.countsCashChangedByName}, ${formatDate(settings.countsCashChangedAt)}`
-              : null
-          }
-          canChange={canChange}
-          online={online}
-          onChanged={(updated) => setData(updated)}
-        />
-      )}
-      {on && settings.countsCash && (
-        <ReopenHours hours={settings.cashReopenHours ?? 4} canChange={canChange} online={online} onChanged={(updated) => setData(updated)} />
-      )}
+      <ToggleLine
+        id="tabs"
+        value={settings.keepsBills === true}
+        save={sellingApi.updateKeepsBills}
+        onText="Tabs are on. Start one from Record a sale."
+        offText="Tabs are off. Tabs already open stay open until they’re paid."
+        reach={
+          <>
+            {every}
+            <span className="text-xs text-neutral-500">{every ? ' ' : ''}Branches with tables always have them.</span>
+          </>
+        }
+        changed={changedLine(settings.keepsBillsChangedAt, settings.keepsBillsChangedByName, settings.keepsBills)}
+        {...{ on, canChange, online, setData, needsSales }}
+      />
 
-      {!canChange && <p className="text-xs text-neutral-500">Ask your owner to change this.</p>}
-      {canChange && !online && <p className="text-xs text-neutral-500">Changing this needs a connection.</p>}
-      {error && (
-        <p role="alert" className="text-sm text-danger-600">
-          {error}
-        </p>
-      )}
+      {slots.tickets}
+      {slots.charges}
+      {slots.accounts}
+      {slots.categories}
 
-      {/* The one next step once it is on: the old prices waiting to be checked, or adding prices. */}
-      {reviewWaiting && !settings.legacyPricesDismissed && (
-        <div className="flex flex-col gap-2 border-t border-neutral-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-neutral-700">
-            {settings.legacyPriceCount.toLocaleString()} product{settings.legacyPriceCount === 1 ? '' : 's'} have an old
-            price from before. Check them and use the right ones as selling prices.
-          </p>
-          <button
-            type="button"
-            onClick={() => setReviewOpen(true)}
-            className="shrink-0 self-start rounded-sm text-sm font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            Check old prices
-          </button>
-        </div>
-      )}
-      {on && canPrice && (!reviewWaiting || settings.legacyPricesDismissed) && (
-        <div className="border-t border-neutral-100 pt-4">
-          <Link
-            to="/app/products?price=none"
-            className="rounded-sm text-sm font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            Add selling prices
-          </Link>
-          <span className="ml-4">
-            <PriceSheetLink>Or fill them in a sheet</PriceSheetLink>
-          </span>
-          {reviewWaiting && (
-            <button
-              type="button"
-              onClick={() => setReviewOpen(true)}
-              className="ml-4 rounded-sm text-sm font-medium text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-            >
-              Check old prices
-            </button>
-          )}
-        </div>
-      )}
+      <ToggleLine
+        id="count-cash"
+        value={settings.countsCash === true}
+        save={sellingApi.updateCountsCash}
+        onText="Cashiers will start and close their drawers."
+        offText="Drawers are no longer counted."
+        reach={every}
+        changed={changedLine(settings.countsCashChangedAt, settings.countsCashChangedByName, settings.countsCash)}
+        {...{ on, canChange, online, setData, needsSales }}
+      >
+        {on && settings.countsCash && (
+          <ReopenHours hours={settings.cashReopenHours ?? 4} canChange={canChange} online={online} onChanged={setData} />
+        )}
+      </ToggleLine>
+
+      {/* Two or more branches only: with one, there's nothing to differ. */}
+      {isMultiBranch && <BranchPricesLine on={on} value={settings.branchPrices === true} canChange={canChange} online={online} onChanged={setData} />}
 
       {reviewOpen && (
-        <LegacyPriceReviewSheet
-          total={settings.legacyPriceCount}
-          onClose={() => setReviewOpen(false)}
-          onUpdated={(updated) => setData(updated)}
-        />
+        <LegacyPriceReviewSheet total={settings.legacyPriceCount} onClose={() => setReviewOpen(false)} onUpdated={(updated) => setData(updated)} />
       )}
-    </section>
+    </>
   )
 }
 
-/**
- * "Sell things you make" (V90): meals, drinks you mix, services - sold, but not kept in stock. Off until turned
- * on; turning it off hides them, deleting nothing.
- */
-function MadeHereSwitch({
+/** A company-wide switch that comes with Record sales: greyed, with no switch, while selling is off. */
+function ToggleLine({
+  id,
+  value,
+  save,
+  onText,
+  offText,
+  reach,
+  changed,
   on,
-  changedLine,
   canChange,
   online,
-  onChanged,
-  id = 'sell-made-here',
-  label = 'Sell things you make',
-  help = "Meals, drinks you mix, services. Things you sell but don't keep in stock.",
-  save = sellingApi.updateMadeHere,
-  onText = 'You can now add things you make.',
-  offText = 'Things you make are hidden. Nothing is deleted.',
+  setData,
+  needsSales,
+  children,
 }: {
+  id: SettingLineId
+  value: boolean
+  save: (on: boolean) => Promise<SellingSettings>
+  onText: string
+  offText: string
+  reach: ReactNode
+  changed: ReactNode
   on: boolean
-  changedLine: string | null
   canChange: boolean
   online: boolean
-  onChanged: (settings: import('@/features/selling/types').SellingSettings) => void
-  id?: string
-  label?: string
-  help?: string
-  save?: (on: boolean) => Promise<import('@/features/selling/types').SellingSettings>
-  onText?: string
-  offText?: string
+  setData: (settings: SellingSettings) => void
+  needsSales: ReactNode
+  children?: ReactNode
 }) {
   const { showToast } = useToast()
   const [saving, setSaving] = useState(false)
   async function change(next: boolean) {
     setSaving(true)
     try {
-      onChanged(await save(next))
+      setData(await save(next))
       showToast(next ? onText : offText, 'success')
     } catch (err) {
       showToast(isAppError(err) ? err.message : "Couldn't change that. Try again.", 'error')
@@ -267,39 +223,18 @@ function MadeHereSwitch({
       setSaving(false)
     }
   }
+  const aside = !on ? undefined : canChange ? (
+    <SettingSwitch id={id} on={value} disabled={saving || !online} onChange={(next) => void change(next)} />
+  ) : (
+    <StatePill on={value} />
+  )
   return (
-    <div className="flex items-start justify-between gap-4 border-t border-neutral-100 pt-4">
-      <div className="min-w-0">
-        <p id={`${id}-label`} className="text-sm font-medium text-neutral-900">
-          {label}
-        </p>
-        <p id={`${id}-help`} className="mt-0.5 max-w-prose text-sm text-neutral-500">
-          {help}
-        </p>
-        {changedLine && <p className="mt-1 text-xs text-neutral-500">{changedLine}</p>}
-      </div>
-      {canChange ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-labelledby={`${id}-label`}
-          aria-describedby={`${id}-help`}
-          disabled={saving || !online}
-          onClick={() => void change(!on)}
-          className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:outline-none ${
-            on ? 'bg-accent-600' : 'bg-neutral-300'
-          } ${saving || !online ? 'cursor-not-allowed opacity-50' : ''}`}
-        >
-          <span
-            aria-hidden="true"
-            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`}
-          />
-        </button>
-      ) : (
-        <span className="shrink-0 text-sm font-medium text-neutral-700">{on ? 'On' : 'Off'}</span>
-      )}
-    </div>
+    <SettingLine id={id} aside={aside} muted={!on}>
+      {needsSales}
+      {on && reach && <div className="mt-1.5">{reach}</div>}
+      {on && changed}
+      {children}
+    </SettingLine>
   )
 }
 
@@ -318,7 +253,7 @@ function ReopenHours({
   hours: number
   canChange: boolean
   online: boolean
-  onChanged: (settings: import('@/features/selling/types').SellingSettings) => void
+  onChanged: (settings: SellingSettings) => void
 }) {
   const { showToast } = useToast()
   const [saving, setSaving] = useState(false)
@@ -336,7 +271,7 @@ function ReopenHours({
   }
   const words = (value: number) => `${value} ${value === 1 ? 'hour' : 'hours'}`
   return (
-    <div className="flex items-start justify-between gap-4 pl-4">
+    <div className="mt-3 flex items-start justify-between gap-4 border-t border-neutral-100 pt-3">
       <div className="min-w-0">
         <label htmlFor="cash-reopen-hours" className="text-sm font-medium text-neutral-900">
           Open a closed drawer again within
@@ -368,20 +303,22 @@ function ReopenHours({
 }
 
 /**
- * "Each branch can have its own prices" (V107; owner 2026-11-21). On: every branch starts with today's prices, then
- * each chooses on its page. Off asks first, in place, which branch's prices every branch then uses - each branch's
- * own are kept for when it's on again.
+ * "Different prices at each branch" (V107; owner 2026-11-21). On: every branch starts with today's prices, then each
+ * chooses on its page. Off asks first, in place, which branch's prices every branch then uses - each branch's own are
+ * kept for when it's on again.
  */
-function BranchPricesSwitch({
-  on,
+function BranchPricesLine({
+  on: sells,
+  value: on,
   canChange,
   online,
   onChanged,
 }: {
   on: boolean
+  value: boolean
   canChange: boolean
   online: boolean
-  onChanged: (settings: import('@/features/selling/types').SellingSettings) => void
+  onChanged: (settings: SellingSettings) => void
 }) {
   const { showToast } = useToast()
   const queryClient = useQueryClient()
@@ -395,14 +332,15 @@ function BranchPricesSwitch({
     setSaving(true)
     try {
       onChanged(await sellingApi.updateBranchPrices(next, useId))
-      // Each branch's prices changed with it: the branch list says which they use.
+      // Each branch's prices changed with it: the branch list says which they use, and the phone's copy catches up.
       await queryClient.invalidateQueries({ queryKey: BRANCHES_KEY })
+      void syncCatalog().catch(() => {})
       setAskingOff(false)
       const used = open.find((branch) => branch.id === useId)?.name
       showToast(
         next
           ? "Every branch starts with today's prices. Give a branch its own on its page under Branches."
-          : `Every branch now uses ${used ?? "the main branch"}'s prices. The others are kept for when you turn this on.`,
+          : `Every branch now uses ${used ?? 'the main branch'}'s prices. The others are kept for when you turn this on.`,
         'success',
       )
     } catch (err) {
@@ -412,41 +350,26 @@ function BranchPricesSwitch({
     }
   }
 
+  const aside = !sells ? undefined : canChange ? (
+    <SettingSwitch
+      id="branch-prices"
+      on={on}
+      disabled={saving || !online || askingOff}
+      onChange={() => (on ? setAskingOff(true) : void change(true))}
+    />
+  ) : (
+    <StatePill on={on} />
+  )
   return (
-    <div className="flex flex-col gap-3 border-t border-neutral-100 pt-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p id="branch-prices-label" className="text-sm font-medium text-neutral-900">
-            Each branch can have its own prices
-          </p>
-          <p id="branch-prices-help" className="mt-0.5 max-w-prose text-sm text-neutral-500">
-            {on ? 'On: choose the prices each branch uses on its page under Branches.' : 'Off: one price at every branch.'}
-          </p>
-        </div>
-        {canChange ? (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={on}
-            aria-labelledby="branch-prices-label"
-            aria-describedby="branch-prices-help"
-            disabled={saving || !online || askingOff}
-            onClick={() => (on ? setAskingOff(true) : void change(true))}
-            className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:outline-none ${
-              on ? 'bg-accent-600' : 'bg-neutral-300'
-            } ${saving || !online ? 'cursor-not-allowed opacity-50' : ''}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`}
-            />
-          </button>
-        ) : (
-          <span className="shrink-0 text-sm font-medium text-neutral-700">{on ? 'On' : 'Off'}</span>
-        )}
-      </div>
+    <SettingLine
+      id="branch-prices"
+      help={`${SETTING_LINES['branch-prices'].help} ${on ? 'On: each branch chooses its prices on its page under Branches.' : 'Off: one price list for every branch.'}`}
+      aside={aside}
+      muted={!sells}
+    >
+      {!sells && <p className="mt-1 text-xs text-neutral-500">Comes with Record sales.</p>}
       {askingOff && (
-        <div className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+        <div className="mt-3 flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3">
           <label htmlFor="branch-prices-use" className="text-sm font-medium text-neutral-900">
             Every branch will use which branch&apos;s prices?
           </label>
@@ -473,6 +396,6 @@ function BranchPricesSwitch({
           </div>
         </div>
       )}
-    </div>
+    </SettingLine>
   )
 }

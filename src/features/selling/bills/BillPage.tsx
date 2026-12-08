@@ -4,7 +4,7 @@ import { chargeLabel } from '@/features/selling/charges'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Search, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/Button'
 import { useToast } from '@/components/useToast'
@@ -268,7 +268,7 @@ export function BillPage() {
     try {
       await billsApi.close(billId)
       await queryClient.invalidateQueries({ queryKey: ['bills'] })
-      navigate(nav.tables, { replace: true })
+      navigate(table ? nav.tables : nav.bills, { replace: true })
     } catch (error) {
       showToast(isAppError(error) ? error.message : "Couldn't close it. Try again.", 'error')
     }
@@ -286,20 +286,37 @@ export function BillPage() {
   const back = (
     <button
       type="button"
-      onClick={() => navigate(nav.tables)}
-      aria-label="Back to the tables"
+      onClick={() => navigate(table ? nav.tables : nav.bills)}
+      aria-label={table ? 'Back to the tables' : 'Back to the tabs'}
       className="rounded-md p-1.5 text-neutral-600 hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
     >
       <ArrowLeft className="h-5 w-5" aria-hidden="true" />
     </button>
   )
+  // Where you are, as a trail (owner, 2026-12-07: in a bill it wasn't always clear which): "Tables › Table 4",
+  // "Tabs › Mr Tunde". The first part goes back; the bill's own name is the heading.
   const heading = (
     <>
       {back}
-      <h1 className="text-xl font-semibold whitespace-nowrap text-neutral-900 lg:text-lg">{label}</h1>
-      <span className="truncate text-sm text-neutral-500">{since}</span>
+      <nav aria-label="Where you are" className="flex min-w-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => navigate(table ? nav.tables : nav.bills)}
+          className="shrink-0 rounded-sm text-base font-medium whitespace-nowrap text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none lg:text-sm"
+        >
+          {table ? 'Tables' : 'Tabs'}
+        </button>
+        <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+        <h1 aria-current="page" className="truncate text-xl font-semibold text-neutral-900 lg:text-lg">
+          {label}
+        </h1>
+      </nav>
+      {/* On a phone on a line of its own, so the name in the trail isn't cut short. */}
+      <span className="-mt-1 basis-full truncate pl-10 text-sm text-neutral-500 sm:mt-0 sm:basis-auto sm:pl-0">{since}</span>
     </>
   )
+  // A table's is a bill, a person's is a tab (owner, 2026-12-07).
+  const noun = table ? 'bill' : 'tab'
 
   if (!branch) {
     return <p className="p-4 text-sm text-neutral-600">Choose a branch first.</p>
@@ -307,8 +324,10 @@ export function BillPage() {
   if (!online) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-3 py-8">
-        <div className="flex items-center gap-2">{heading}</div>
-        <p className="text-sm text-neutral-600">Tables need a connection, so every phone sees the same bill. Counter sales still work offline.</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{heading}</div>
+        <p className="text-sm text-neutral-600">
+          {table ? 'Tables' : 'Tabs'} need a connection, so every phone sees the same {table ? 'bill' : 'tab'}. Counter sales still work offline.
+        </p>
       </div>
     )
   }
@@ -408,7 +427,7 @@ export function BillPage() {
           </>
         )}
         {sent.length === 0 && newCount === 0 && (
-          <p className="py-6 text-center text-sm text-neutral-500 lg:py-16">Tap a product to start {label}'s bill.</p>
+          <p className="py-6 text-center text-sm text-neutral-500 lg:py-16">Tap a product to start {label}'s {noun}.</p>
         )}
       </div>
 
@@ -488,6 +507,7 @@ export function BillPage() {
             )}
             {splitting && payments.length === 0 && (
               <SplitChooser
+                noun={noun}
                 total={billTotal}
                 people={people}
                 onPeople={(n) => {
@@ -527,11 +547,11 @@ export function BillPage() {
                 </div>
                 {!splitting && payments.length === 0 && (
                   <button type="button" onClick={() => setSplitting(true)} className="min-h-10 text-sm font-semibold text-primary-700 hover:underline">
-                    Split the bill
+                    Split the {noun}
                   </button>
                 )}
                 {payments.length > 0 && (
-                  <button type="button" onClick={() => navigate(nav.tables)} className="min-h-10 text-sm font-medium text-neutral-600 hover:underline">
+                  <button type="button" onClick={() => navigate(table ? nav.tables : nav.bills)} className="min-h-10 text-sm font-medium text-neutral-600 hover:underline">
                     Keep the rest open for later
                   </button>
                 )}
@@ -540,7 +560,7 @@ export function BillPage() {
           </>
         ) : billId && bill.data ? (
           <Button variant="secondary" className="min-h-11" onClick={() => void closeEmpty()}>
-            Nothing on this bill · Close it
+            Nothing on this {noun} · Close it
           </Button>
         ) : null}
       </div>
@@ -551,7 +571,7 @@ export function BillPage() {
     <div className="flex flex-col gap-4 lg:grid lg:h-full lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-0">
       {topbarSlot && createPortal(<div className="flex min-w-0 items-center gap-3">{heading}</div>, topbarSlot)}
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1 lg:bg-neutral-50 lg:px-4 lg:pt-4">
-        <div className={`flex min-w-0 items-center gap-2 ${nav.quick ? '' : 'lg:hidden'}`}>{heading}</div>
+        <div className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${nav.quick ? '' : 'lg:hidden'}`}>{heading}</div>
         {searchBox}
       </div>
       {panel}
@@ -989,6 +1009,7 @@ function SentRow({
  * difference - or any amount. The first part is then paid with the usual buttons.
  */
 function SplitChooser({
+  noun,
   total,
   people,
   onPeople,
@@ -996,6 +1017,7 @@ function SplitChooser({
   onAmount,
   onCancel,
 }: {
+  noun: string
   total: number
   people: number | null
   onPeople: (n: number) => void
@@ -1008,7 +1030,7 @@ function SplitChooser({
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-2.5" data-split>
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-neutral-900">Split the bill</p>
+        <p className="text-sm font-semibold text-neutral-900">Split the {noun}</p>
         <button type="button" onClick={onCancel} className="text-sm font-medium text-neutral-600 hover:underline">
           Pay it all at once
         </button>

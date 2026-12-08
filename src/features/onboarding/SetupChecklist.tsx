@@ -147,13 +147,16 @@ export function SetupChecklist() {
             number={1}
             done={false}
             title="Choose what you use"
-            detail="Switch on what you need, like recording sales, bills and things you make."
+            detail="Switch on what you need, like recording sales, tabs and things you make."
           >
             <button
               type="button"
               onClick={() => {
-                void onboardingApi.featuresSeen().catch(() => undefined)
-                navigate('/app/company#selling-heading')
+                // Saved before leaving, so the checklist read on the way back doesn't still ask; offline it goes anyway.
+                void onboardingApi
+                  .featuresSeen()
+                  .catch(() => undefined)
+                  .finally(() => navigate('/app/settings'))
               }}
               className={buttonClassName('secondary', 'min-h-10')}
             >

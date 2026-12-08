@@ -248,6 +248,11 @@ export interface ExpectedDeliveryListParams {
   view?: PurchaseOrderView
   search?: string
   vendorId?: string
+  /**
+   * The branch to list for; left out, the one this phone is viewing. Search passes it: its first request can go out
+   * before the branch provider has said which branch that is.
+   */
+  branchId?: string
   page?: number
   size?: number
 }
