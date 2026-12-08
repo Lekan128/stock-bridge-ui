@@ -10,7 +10,7 @@ import type { Profile } from '@/features/profile/types'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 
 /** What quick mode can be doing: its buttons along the top. */
-export type Mode = 'tables' | 'tickets' | 'sell' | 'in' | 'out' | 'move' | 'ask' | 'count'
+export type Mode = 'tables' | 'bills' | 'tickets' | 'sell' | 'in' | 'out' | 'move' | 'ask' | 'count'
 
 // The same names as everywhere else in the app (it said Receive and Issue, warehouse words a
 // shopkeeper had to guess at), each with one line saying what it does — Count most of all.
@@ -18,6 +18,8 @@ export const MODES: { value: Mode; label: string; verb: string; meaning: string 
   // Quick mode for every job (V105; owner, 2026-11-19): the phone's Tables and bills, and an area's Tickets, inside
   // quick mode - the same screens, not copies.
   { value: 'tables', label: 'Tables', verb: 'Tables', meaning: 'Your tables and their bills: add, send, serve and take payment.' },
+  // Set-up step 3c (owner, 2026-12-07): Tabs, its own button, never Tables renamed - for someone who isn't at a table.
+  { value: 'bills', label: 'Tabs', verb: 'Tabs', meaning: 'Tabs kept open for a name: add, send and take payment when they’re done.' },
   { value: 'tickets', label: 'Tickets', verb: 'Tickets', meaning: "What's waiting in the Kitchen or the Bar." },
   // Only where the company records sales (useSellingPolicy) - and first there: it is the till.
   { value: 'sell', label: 'Sell', verb: 'Sold', meaning: 'Scan what the customer is buying, then record the sale in one go.' },
@@ -83,13 +85,15 @@ export interface QuickModeTabs {
 export function useQuickModeTabs(): QuickModeTabs {
   const { user } = useAuth()
   const permissions = user?.type === 'tenant' ? user.permissions : []
-  const { recordsSales } = useSellingPolicy()
+  const { recordsSales, keepsBills } = useSellingPolicy()
   const branch = useOptionalWorkingBranch()
   const working = branch && !branch.isAll ? branch.working : null
   const work = useWorkArea(working)
   const movesHere = permissions.includes(PERMISSIONS.STOCK_OUT) && hasAreas(working) && work.areas.length > 0
   const allowed: Record<Mode, boolean> = {
     tables: recordsSales && permissions.includes(PERMISSIONS.STOCK_OUT) && (working?.tables?.length ?? 0) > 0,
+    // A branch with tables always keeps bills; one without, where the company does (V118).
+    bills: recordsSales && permissions.includes(PERMISSIONS.STOCK_OUT) && ((working?.tables?.length ?? 0) > 0 || (!!working && keepsBills)),
     tickets: permissions.includes(PERMISSIONS.VIEW_PRODUCTS) && working?.ticketsOn === true,
     sell: recordsSales && permissions.includes(PERMISSIONS.STOCK_OUT),
     in: permissions.includes(PERMISSIONS.STOCK_IN),

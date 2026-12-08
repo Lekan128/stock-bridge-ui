@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ChefHat,
   Building2,
+  Settings,
   ChartLine,
   Contact,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
   Truck,
   Users,
   Warehouse,
+  Search,
   type LucideIcon,
 } from 'lucide-react'
 import { PERMISSIONS, type Permission } from '@/auth/permissions'
@@ -73,6 +75,8 @@ export interface NavItem {
   multiBranchOnly?: boolean
   /** Any one of these, where a screen serves several jobs (Transfers: receiving and sending). */
   anyOfPermissions?: Permission[]
+  /** A key that opens it from anywhere, shown beside it on a laptop: 'mod+k' is ⌘K on a Mac, Ctrl K elsewhere. */
+  shortcut?: 'mod+k'
 }
 
 export interface NavGroup {
@@ -118,6 +122,8 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     items: [
+      // First, so it's found before anything else (SEARCH_PLAN.md: an item in the menu, not a box in the top bar).
+      { path: '/app/search', label: 'Search', icon: Search, shortcut: 'mod+k' },
       { path: '/app', label: 'Dashboard', icon: LayoutDashboard, exact: true },
       // Selling till (owner, 2026-11-19): one tap for whoever sells, not a trip through Inventory. Its counter, a
       // table's bill, My sales today and Close the day all light it up.
@@ -151,7 +157,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // row, which browsing the catalog does not. Matches the API's own gate on the endpoint.
       {
         path: '/app/stock-movements',
-        label: 'Stock Movements',
+        label: 'Stock movements',
         icon: ArrowLeftRight,
         requiredPermission: PERMISSIONS.MANAGE_INVENTORY,
       },
@@ -173,10 +179,13 @@ export const NAV_GROUPS: NavGroup[] = [
       // the Business ID shown there is what a colleague has to be told before they can log in.
       // Only the edit form inside is gated, on MANAGE_COMPANY_PROFILE.
       { path: '/app/company', label: 'Company', icon: Building2 },
+      // Settings: the map of every setting, under Company (owner, 2026-12-08; SETTINGS_WAYFINDING_PLAN.md §4.1).
+      { path: '/app/settings', label: 'Settings', icon: Settings },
     ],
   },
   {
-    label: 'Procurement',
+    // "Buying", the plain word, as in Settings' groups (owner, 2026-12-08; was "Procurement").
+    label: 'Buying',
     // A vendor sells; it does not buy. See NavGroup.hideFromVendors.
     hideFromVendors: true,
     items: [
@@ -222,7 +231,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // same VIEW_VENDORS gate, since reading what was bought and from whom is one authority.
       {
         path: '/app/purchases',
-        label: 'Purchase History',
+        label: 'Purchase history',
         icon: History,
         requiredPermission: PERMISSIONS.VIEW_VENDORS,
       },
@@ -230,8 +239,9 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     // Everything a seller does with its own goods. Vendors AND ProcurePal, because both
-    // sell — see NavGroup.sellerOnly.
-    label: 'Selling',
+    // sell — see NavGroup.sellerOnly. "Marketplace selling" (owner, 2026-12-08), so it's never
+    // mistaken for the till's selling (Record a sale, Sales).
+    label: 'Marketplace selling',
     sellerOnly: true,
     items: [
       {

@@ -204,6 +204,8 @@ export type StockStatusFilter = 'OK' | 'LOW' | 'OUT'
 
 export interface ProductListParams {
   search?: string
+  /** The branch to list for; left out, the one this phone is viewing (Search passes it: see finders.ts). */
+  branchId?: string
   active?: boolean
   /** Only products in this company category. */
   categoryId?: string

@@ -57,6 +57,7 @@ import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { StockWorthLine } from '@/features/selling/components/StockWorthLine'
 import { downloadBlob } from '@/utils/downloadBlob'
 import { NeedsALookList, lookSummary, useNeedsALook } from '@/features/products/NeedsALook'
+import { LookEverywhere } from '@/features/search/LookEverywhere'
 
 function isStockStatusFilter(value: string | null): value is StockStatusFilter {
   return value === 'OK' || value === 'LOW' || value === 'OUT'
@@ -177,7 +178,8 @@ export function ProductListPage() {
   const priceFilter: PriceFilter = showsSellingPrice ? requestedPriceFilter : 'all'
   // What is in the box right now; the URL only takes it once typing pauses.
   const [search, setSearch] = useState(committedSearch)
-  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(false)
+  // Settings → Categories opens them here (`?categories=open`, SETTINGS_WAYFINDING_PLAN.md).
+  const [manageCategoriesOpen, setManageCategoriesOpen] = useState(() => searchParams.get('categories') === 'open')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [addProductOpen, setAddProductOpen] = useState(false)
   /** Phone selection (long press) is a mode; the desktop table's checkboxes are always there. */
@@ -459,6 +461,11 @@ export function ProductListPage() {
 
   function closeManageCategories() {
     setManageCategoriesOpen(false)
+    if (searchParams.has('categories')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('categories')
+      setSearchParams(next, { replace: true })
+    }
     // Product counts are the server's to work out; fetch them fresh for next time.
     categoryList.reload()
   }
@@ -697,6 +704,7 @@ export function ProductListPage() {
                   Show all products
                 </Button>
               )}
+              {!onlyInactiveExist && <LookEverywhere query={committedSearch} />}
             </div>
           ) : (
             <>
@@ -988,6 +996,7 @@ function OnDeviceList({
             Show all products
           </Button>
         )}
+        {!onlyInactiveExist && <LookEverywhere query={committedSearch} />}
       </div>
     )
   }

@@ -1,11 +1,14 @@
 import { Contact } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { EmptyState } from '@/components/EmptyState'
+import { LookEverywhere } from '@/features/search/LookEverywhere'
 
 export interface EmptyVendorsStateProps {
   canManage: boolean
   /** True when a search or kind filter is active — "no matches" is a different fact from "none yet". */
   filtered: boolean
+  /** What was typed, so a search that finds nothing can look everywhere. */
+  search?: string
   onAdd: () => void
   onClearFilters: () => void
 }
@@ -17,7 +20,7 @@ export interface EmptyVendorsStateProps {
  * purchases add themselves will assume the feature is broken when their first entry appears
  * unbidden.
  */
-export function EmptyVendorsState({ canManage, filtered, onAdd, onClearFilters }: EmptyVendorsStateProps) {
+export function EmptyVendorsState({ canManage, filtered, search, onAdd, onClearFilters }: EmptyVendorsStateProps) {
   if (filtered) {
     return (
       <EmptyState
@@ -25,9 +28,12 @@ export function EmptyVendorsState({ canManage, filtered, onAdd, onClearFilters }
         title="No suppliers match that"
         description="Try a different name, or show both kinds of supplier."
         action={
-          <Button variant="secondary" onClick={onClearFilters}>
-            Clear filters
-          </Button>
+          <div className="flex flex-col items-center gap-2">
+            <Button variant="secondary" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+            {search && <LookEverywhere query={search} />}
+          </div>
         }
       />
     )

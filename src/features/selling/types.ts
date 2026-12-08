@@ -31,6 +31,10 @@ export interface SellingSettings {
   sideCategoryIds?: string[]
   /** V107: "Each branch can have its own prices" (BRANCH_PRICES_PLAN.md). Off: one price at every branch. */
   branchPrices?: boolean
+  /** V118: "Bills (pay later)" - Record a sale opens on Bills at a branch with no tables. */
+  keepsBills?: boolean
+  keepsBillsChangedAt?: string
+  keepsBillsChangedByName?: string
 }
 
 export interface UpdateSellingSettingsPayload {

@@ -369,10 +369,9 @@ interface Line {
   detail: string
   /** Part of selling: off, and can't be switched on, while Record sales is off. */
   needsSales?: boolean
-  indent?: boolean
 }
 
-function lines(kind: BusinessKind | null, many: boolean, features: SetupFeatures): Line[] {
+function lines(kind: BusinessKind | null, many: boolean): Line[] {
   const list: Line[] = [
     {
       key: 'areas',
@@ -389,26 +388,24 @@ function lines(kind: BusinessKind | null, many: boolean, features: SetupFeatures
     },
     {
       key: 'madeHere',
-      title: 'Things you make',
+      title: 'Sell things you make',
       detail: 'Menu items made from your stock, like jollof rice from rice, oil and tomatoes. Selling one takes its ingredients out.',
+      needsSales: true,
+    },
+    // Side by side, not one under the other (owner, 2026-12-07): a table has a bill, a person has a tab.
+    {
+      key: 'tables',
+      title: 'Tables',
+      detail: 'Each table keeps its bill while people order, and you see which tables are waiting to pay.',
       needsSales: true,
     },
     {
       key: 'bills',
-      title: 'Bills (pay later)',
-      detail: 'Keep a bill open while people order, and take payment at the end: for a table, a room or a name.',
+      title: 'Tabs (pay later)',
+      detail: 'A tab for someone not at a table, like a customer at the bar, a room or a party. Add to it as they order, and take payment when they’re done.',
       needsSales: true,
     },
   ]
-  if (features.bills && features.recordSales) {
-    list.push({
-      key: 'tables',
-      title: 'Tables',
-      detail: 'Start a bill from the table, and see which tables are waiting to pay.',
-      needsSales: true,
-      indent: true,
-    })
-  }
   list.push(
     {
       key: 'tickets',
@@ -454,14 +451,14 @@ function FeatureList({
   const sells = features.recordSales === true
   return (
     <ul className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
-      {lines(kind, many, features).map((line, index) => {
+      {lines(kind, many).map((line, index) => {
         const off = line.needsSales && !sells
         const checked = !off && features[line.key] === true
         const titleId = `${baseId}-${line.key}`
         return (
           <li
             key={line.key}
-            className={`flex items-start gap-3 py-3.5 pr-4 ${line.indent ? 'pl-10' : 'pl-4'} ${
+            className={`flex items-start gap-3 py-3.5 pr-4 pl-4 ${
               index > 0 ? 'border-t border-neutral-100' : ''
             }`}
           >
@@ -479,10 +476,7 @@ function FeatureList({
                 label={line.title}
                 labelledBy={titleId}
                 onChange={(next) => {
-                  const changed: SetupFeatures = { ...features, [line.key]: next }
-                  // Tables live under Bills.
-                  if (line.key === 'bills' && !next) changed.tables = false
-                  onChange(changed)
+                  onChange({ ...features, [line.key]: next })
                 }}
               />
             </div>

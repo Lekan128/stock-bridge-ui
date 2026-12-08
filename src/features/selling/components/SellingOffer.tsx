@@ -64,7 +64,7 @@ export function SellingOffer() {
   }
 
   if (!isOwner) {
-    return <p className="text-xs text-neutral-500">Your owner can turn on selling to record prices and profit.</p>
+    return <p className="text-xs text-neutral-500">Your company’s administrator can turn on Record sales, for prices and profit.</p>
   }
   return (
     <div className="flex flex-col gap-1" data-selling-offer>

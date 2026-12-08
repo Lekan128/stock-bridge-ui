@@ -1,5 +1,6 @@
 import { TransferAccountChooser } from '@/features/selling/sale/TransferAccounts'
 import { TablesView, TillModeSwitch, useOpenBills, useTillMode } from '@/features/selling/bills/TablesView'
+import { BillsView } from '@/features/selling/bills/BillsView'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check } from 'lucide-react'
@@ -37,7 +38,7 @@ export function RecordSalePage() {
   const navigate = useNavigate()
   const location = useLocation()
   const [params] = useSearchParams()
-  const { recordsSales, loaded } = useSellingPolicy()
+  const { recordsSales, keepsBills, loaded } = useSellingPolicy()
   const online = useOnlineStatus()
   const catalog = useCatalogState()
   const basket = useSaleBasket()
@@ -55,12 +56,21 @@ export function RecordSalePage() {
     return () => window.clearTimeout(timer)
   }, [last])
 
-  // Stage C (V99): at a branch with tables, Record a sale opens on Tables; Counter is today's till.
+  // Stage C (V99): at a branch with tables, Record a sale opens on Tables, with Bills and Counter beside it; a branch with
+  // no tables has Bills and Counter when the company keeps bills (V118, set-up step 3c). Counter is today's till.
   const branchHere = useOptionalWorkingBranch()
   const tillBranch = branchHere && !branchHere.isAll ? (branchHere.working ?? branchHere.branches[0] ?? null) : null
-  const [mode, setMode] = useTillMode(tillBranch)
+  const [mode, setMode, modes] = useTillMode(tillBranch, keepsBills, params.get('till'))
   const openBills = useOpenBills(mode ? tillBranch?.id : undefined)
-  const modeSwitch = mode && <TillModeSwitch mode={mode} onChange={setMode} open={openBills.data?.length} />
+  const open = openBills.data ?? []
+  const modeSwitch = mode && (
+    <TillModeSwitch
+      mode={mode}
+      modes={modes}
+      onChange={setMode}
+      open={{ tables: open.filter((bill) => bill.tableId).length, bills: open.filter((bill) => !bill.tableId).length }}
+    />
+  )
 
   const kept = last ? last.lines.filter((line) => line.status !== 'refused') : []
   const refused = last ? last.lines.filter((line) => line.status === 'refused') : []
@@ -89,9 +99,10 @@ export function RecordSalePage() {
   )
 
   if (!loaded) return null
-  if (recordsSales && mode === 'tables' && tillBranch && !showReceipt) {
+  if (recordsSales && (mode === 'tables' || mode === 'bills') && tillBranch && !showReceipt) {
+    const Till = mode === 'tables' ? TablesView : BillsView
     return (
-      <TablesView
+      <Till
         branch={tillBranch}
         header={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -116,8 +127,8 @@ export function RecordSalePage() {
       <div className="mx-auto flex max-w-xl flex-col gap-3 py-8">
         <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Record a sale</h1>
         <p className="text-sm text-neutral-600">Selling isn't on for your company, so sales aren't recorded here yet.</p>
-        <Link to="/app/company" className="text-sm font-medium text-primary-600 hover:underline">
-          Selling settings
+        <Link to="/app/settings#record-sales" className="text-sm font-medium text-primary-600 hover:underline">
+          Record sales: in Settings
         </Link>
       </div>
     )

@@ -1,3 +1,4 @@
+import { PageTrail } from '@/features/settings/parts'
 import { ChangePasswordForm } from '@/features/profile/components/ChangePasswordForm'
 import { EmailSettingsPanel } from '@/features/profile/components/EmailSettingsPanel'
 import { ProfileAccountFacts } from '@/features/profile/components/ProfileAccountFacts'
@@ -15,7 +16,7 @@ export function ProfilePage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Your profile</h1>
+        <PageTrail parents={[{ label: 'Settings', to: '/app/settings' }]} title="Your profile" />
         <p className="text-sm text-neutral-500">Your details, your access, and your password.</p>
       </div>
 

@@ -169,7 +169,7 @@ export function ManageCategoriesModal({
         // While the confirmation is up, Escape belongs to it alone — both dialogs listen on the
         // document, and one keypress should not close the confirmation and this behind it.
         onClose={deleteTarget ? () => undefined : close}
-        title="Manage categories"
+        title="Categories"
         size="md"
         footer={
           <Button variant="secondary" onClick={close}>

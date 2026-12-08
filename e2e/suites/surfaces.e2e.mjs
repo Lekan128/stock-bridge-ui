@@ -188,10 +188,10 @@ for (const size of Object.keys(VIEWPORTS)) {
     const { context, page } = await pageFor(await login(owner.user.clientIdentifier, email), viewport)
     await page.goto(`${UI}/app/products`)
     await sheet(page, size, 'add-product', 'Add a product', () => page.getByRole('button', { name: 'Add product' }).filter({ visible: true }).first().click())
-    await sheet(page, size, 'manage-categories', 'Manage categories', async () => {
+    await sheet(page, size, 'manage-categories', 'Categories', async () => {
       // On a phone this is the "⋯" in the bar along the bottom, whose menu opens upwards.
       await page.getByRole('button', { name: 'More inventory actions' }).filter({ visible: true }).first().click()
-      await page.getByRole('menuitem', { name: 'Manage categories' }).click()
+      await page.getByRole('menuitem', { name: 'Categories' }).click()
     })
     await page.goto(`${UI}/app/products/${rice.id}?tab=vendors`)
     await page.getByRole('button', { name: 'Show packs' }).first().click()
