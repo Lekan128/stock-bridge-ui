@@ -481,8 +481,8 @@ await check('lab baseline (§9): a three-item scanned sale in quick mode, on a p
 
 await check('made here (Step 4): the owner turns it on; a made-here item is added through the same form, has its own tab, sells with no stock and refuses stock in', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto(`${UI}/app/company`)
-  await page.getByRole('switch', { name: 'Sell things you make' }).click()
+  await page.goto(`${UI}/app/settings`)
+  await page.getByRole('switch', { name: 'Things you make' }).click()
   await page.getByText('You can now add things you make.').waitFor()
 
   await page.goto(`${UI}/app/products/new`)

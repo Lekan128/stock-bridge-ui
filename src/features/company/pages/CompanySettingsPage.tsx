@@ -9,7 +9,7 @@ import { CompanyDetailsForm } from '@/features/company/components/CompanyDetails
 import { CompanyDetailsReadOnly } from '@/features/company/components/CompanyDetailsReadOnly'
 import { CompanySkeleton } from '@/features/company/components/CompanySkeleton'
 import { useCompany } from '@/features/company/hooks/useCompany'
-import { SellingSettingsSection } from '@/features/selling/components/SellingSettingsSection'
+import { PageTrail } from '@/features/settings/parts'
 
 /**
  * Open to every authenticated tenant user, matching GET /api/company, which carries no
@@ -34,15 +34,15 @@ export function CompanySettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Company settings</h1>
-          <p className="text-sm text-neutral-500">
-            {canEdit
-              ? "Your company's details as Procurepaddy holds them."
-              : "Your company's details as Procurepaddy holds them. Only an account owner can change them."}
-          </p>
-        </div>
+      {/* "Company", the same word as the menu and its row in Settings (SETTINGS_WAYFINDING_PLAN.md §4.1). What the
+        company uses (selling, tables, tabs...) is in Settings now; this page is the company's own: logo, name, Business ID. */}
+      <div className="flex flex-col gap-1">
+        <PageTrail parents={[{ label: 'Settings', to: '/app/settings' }]} title="Company" />
+        <p className="text-sm text-neutral-500">
+          {canEdit
+            ? "Your company's details as Procurepaddy holds them."
+            : "Your company's details as Procurepaddy holds them. Set by your company’s administrator."}
+        </p>
       </div>
 
       {canManageBranches && (
@@ -80,7 +80,6 @@ export function CompanySettingsPage() {
             ) : (
               <CompanyDetailsReadOnly company={company} logo={company.logoUrl != null ? <CompanyLogo company={company} canEdit={false} onUpdated={setCompany} /> : undefined} />
             )}
-            <SellingSettingsSection />
           </div>
           <CompanyAccountFacts company={company} />
         </div>

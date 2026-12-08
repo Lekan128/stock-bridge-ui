@@ -510,7 +510,7 @@ export function MoveEditor({ productIds = [], focusSearch = false, onMoved, chil
           {branch && work.limited
             ? `You don't work in an area of ${branch.name} that keeps stock, so there is nothing for you to move from here.`
             : branch
-            ? `${branch.name} has one area, so there is nowhere to move stock to. Add areas in Company settings → Branches.`
+            ? `${branch.name} has one area, so there is nowhere to move stock to. Add areas in Settings › Branches.`
             : 'Choose a branch at the top of the screen first: stock moves between the areas of one branch.'}
         </p>
       ),

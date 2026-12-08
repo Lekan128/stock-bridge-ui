@@ -122,8 +122,8 @@ function inventoryMenuItems(props: InventoryBarProps, compact: boolean): Overflo
     ...(props.canManageProducts
       ? [
           { label: 'Bulk upload', icon: <Upload className={icon} aria-hidden="true" />, onSelect: props.onBulkUpload },
-          { label: 'Manage categories', icon: <Tags className={icon} aria-hidden="true" />, onSelect: props.onManageCategories },
-          { label: 'SKU settings', icon: <Settings className={icon} aria-hidden="true" />, onSelect: props.onSkuSettings },
+          { label: 'Categories', icon: <Tags className={icon} aria-hidden="true" />, onSelect: props.onManageCategories },
+          { label: 'Automatic SKUs', icon: <Settings className={icon} aria-hidden="true" />, onSelect: props.onSkuSettings },
         ]
       : []),
     { label: 'Download my products', icon: <Download className={icon} aria-hidden="true" />, onSelect: props.onExport },

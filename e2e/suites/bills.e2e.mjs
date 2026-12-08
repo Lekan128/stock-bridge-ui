@@ -308,10 +308,10 @@ await check('a branch with tables: Tables, Bills and Counter side by side; Table
   await other.close()
 })
 
-await check('the Company page has the Bills (pay later) switch; off, a branch with no tables is the counter', async () => {
+await check('Settings has the Tabs (pay later) switch; off, a branch with no tables is the counter', async () => {
   // Back to no tables, so the switch decides.
   psql(`DELETE FROM branch_tables WHERE branch_id = '${bar.branchId}';`)
-  await page.goto(`${UI}/app/company`)
+  await page.goto(`${UI}/app/settings`)
   const toggle = page.getByRole('switch', { name: 'Tabs (pay later)' })
   await toggle.waitFor({ timeout: 30000 })
   assert((await toggle.getAttribute('aria-checked')) === 'true', 'switch not on')

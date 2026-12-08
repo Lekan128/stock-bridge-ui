@@ -127,8 +127,8 @@ export function RecordSalePage() {
       <div className="mx-auto flex max-w-xl flex-col gap-3 py-8">
         <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Record a sale</h1>
         <p className="text-sm text-neutral-600">Selling isn't on for your company, so sales aren't recorded here yet.</p>
-        <Link to="/app/company" className="text-sm font-medium text-primary-600 hover:underline">
-          Selling settings
+        <Link to="/app/settings#record-sales" className="text-sm font-medium text-primary-600 hover:underline">
+          Record sales: in Settings
         </Link>
       </div>
     )

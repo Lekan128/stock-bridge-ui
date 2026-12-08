@@ -50,9 +50,9 @@ export function PriceQuestionPanel({ question, columnName, onAnswer }: PriceQues
   if (question.kind === 'KEEP_SELLING_PRICES' && !question.blocking) {
     return (
       <p role="status" className="rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-neutral-700">
-        The “{columnName}” column will be left out: your company doesn't record sales. Your owner can turn on selling in{' '}
-        <Link to="/app/company" className="font-medium text-primary-700 underline">
-          Company settings
+        The “{columnName}” column will be left out: your company doesn't record sales. Your company’s administrator can turn on{' '}
+        <Link to="/app/settings#record-sales" className="font-medium text-primary-700 underline">
+          Record sales in Settings
         </Link>
         .
       </p>
@@ -95,7 +95,7 @@ export function PriceQuestionPanel({ question, columnName, onAnswer }: PriceQues
       {question.kind === 'PRICE_MEANING' && !question.options.includes('SELLING') && !question.sellingOn && (
         <p className="text-xs text-neutral-600">
           If it's what you sell for, leave it out: your company doesn't record sales.
-          {question.sellingAvailable !== false && ' Your owner can turn that on.'}
+          {question.sellingAvailable !== false && ' Your company’s administrator can turn that on.'}
         </p>
       )}
       {error && (

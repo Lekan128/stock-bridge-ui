@@ -147,7 +147,7 @@ export function SetupChecklist() {
             number={1}
             done={false}
             title="Choose what you use"
-            detail="Switch on what you need, like recording sales, bills and things you make."
+            detail="Switch on what you need, like recording sales, tabs and things you make."
           >
             <button
               type="button"
@@ -156,7 +156,7 @@ export function SetupChecklist() {
                 void onboardingApi
                   .featuresSeen()
                   .catch(() => undefined)
-                  .finally(() => navigate('/app/company#selling-heading'))
+                  .finally(() => navigate('/app/settings'))
               }}
               className={buttonClassName('secondary', 'min-h-10')}
             >

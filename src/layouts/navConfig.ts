@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   ChefHat,
   Building2,
+  Settings,
   ChartLine,
   Contact,
   ClipboardList,
@@ -151,7 +152,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // row, which browsing the catalog does not. Matches the API's own gate on the endpoint.
       {
         path: '/app/stock-movements',
-        label: 'Stock Movements',
+        label: 'Stock movements',
         icon: ArrowLeftRight,
         requiredPermission: PERMISSIONS.MANAGE_INVENTORY,
       },
@@ -173,10 +174,13 @@ export const NAV_GROUPS: NavGroup[] = [
       // the Business ID shown there is what a colleague has to be told before they can log in.
       // Only the edit form inside is gated, on MANAGE_COMPANY_PROFILE.
       { path: '/app/company', label: 'Company', icon: Building2 },
+      // Settings: the map of every setting, under Company (owner, 2026-12-08; SETTINGS_WAYFINDING_PLAN.md §4.1).
+      { path: '/app/settings', label: 'Settings', icon: Settings },
     ],
   },
   {
-    label: 'Procurement',
+    // "Buying", the plain word, as in Settings' groups (owner, 2026-12-08; was "Procurement").
+    label: 'Buying',
     // A vendor sells; it does not buy. See NavGroup.hideFromVendors.
     hideFromVendors: true,
     items: [
@@ -222,7 +226,7 @@ export const NAV_GROUPS: NavGroup[] = [
       // same VIEW_VENDORS gate, since reading what was bought and from whom is one authority.
       {
         path: '/app/purchases',
-        label: 'Purchase History',
+        label: 'Purchase history',
         icon: History,
         requiredPermission: PERMISSIONS.VIEW_VENDORS,
       },
@@ -230,8 +234,9 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     // Everything a seller does with its own goods. Vendors AND ProcurePal, because both
-    // sell — see NavGroup.sellerOnly.
-    label: 'Selling',
+    // sell — see NavGroup.sellerOnly. "Marketplace selling" (owner, 2026-12-08), so it's never
+    // mistaken for the till's selling (Record a sale, Sales).
+    label: 'Marketplace selling',
     sellerOnly: true,
     items: [
       {
