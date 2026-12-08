@@ -266,6 +266,15 @@ interface ProductDraft {
   madeWith?: MadeWithDraft
   /** Which branches it is for (V92). */
   branches?: ProductBranchesValue
+  /**
+   * The parts held beside the form's fields (owner, 2026-12-08: "Also used in" and "Counted in" were lost on a
+   * reload): its own units, where stock-outs start and what a count opens in; its supplier cards; its price per
+   * branch; the pack its price is typed per. Absent on older drafts.
+   */
+  units?: UnitsDraft
+  suppliers?: SupplierDraft[]
+  branchPrices?: Record<string, string>
+  priceUnit?: string | null
 }
 
 export function ProductFormPage() {
@@ -616,6 +625,10 @@ export function ProductFormPage() {
       setBranchesTouched(true)
       setProductBranches(saved.branches)
     }
+    if (saved.units) setUnits(saved.units)
+    if (saved.suppliers) setSupplierDrafts(saved.suppliers)
+    if (saved.branchPrices) setBranchPriceValues(saved.branchPrices)
+    if (saved.priceUnit !== undefined) setPriceUnitCode(saved.priceUnit)
     setRestoredDraft(true)
     setOfferedDraft(null)
   }
@@ -652,9 +665,27 @@ export function ProductFormPage() {
       roughCost,
       madeWith,
       ...(branchesTouched ? { branches: productBranches } : {}),
+      units,
+      suppliers: supplierDrafts,
+      branchPrices: branchPriceValues,
+      priceUnit: priceUnitCode,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formVersion, containsText, skuUnlocked, initialDraft, offeredDraft, madeHereChoice, roughCost, madeWith, productBranches])
+  }, [
+    formVersion,
+    containsText,
+    skuUnlocked,
+    initialDraft,
+    offeredDraft,
+    madeHereChoice,
+    roughCost,
+    madeWith,
+    productBranches,
+    units,
+    supplierDrafts,
+    branchPriceValues,
+    priceUnitCode,
+  ])
 
   function discardDraft() {
     void draft.clear()
@@ -668,6 +699,10 @@ export function ProductFormPage() {
     setRoughCost('')
     setMadeWith(EMPTY_MADE_WITH)
     setBranchesTouched(false)
+    setUnits(unitsDraftFrom(null))
+    setSupplierDrafts([])
+    setBranchPriceValues({})
+    setPriceUnitCode(null)
   }
 
   const [containsError, setContainsError] = useState<string | null>(null)
