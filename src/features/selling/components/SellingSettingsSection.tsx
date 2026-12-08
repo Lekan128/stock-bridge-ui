@@ -143,6 +143,27 @@ export function SellingSettingsSection() {
         />
       )}
 
+      {/* "Tabs (pay later)" (V118, set-up step 3c): a branch with no tables gets Tabs beside Counter. */}
+      {on && (
+        <MadeHereSwitch
+          id="keeps-bills"
+          label="Tabs (pay later)"
+          help="Keep a tab open for someone not at a table: a customer at the bar, a room or a group. Add to it each time they order, and take payment when they’re done. Branches with tables always have tabs."
+          save={sellingApi.updateKeepsBills}
+          onText="Tabs are on. Start one from Record a sale."
+          offText="Tabs are off. Tabs already open stay open until they’re paid."
+          on={settings.keepsBills === true}
+          changedLine={
+            settings.keepsBillsChangedAt && settings.keepsBillsChangedByName
+              ? `${settings.keepsBills ? 'Turned on' : 'Turned off'} by ${settings.keepsBillsChangedByName}, ${formatDate(settings.keepsBillsChangedAt)}`
+              : null
+          }
+          canChange={canChange}
+          online={online}
+          onChanged={(updated) => setData(updated)}
+        />
+      )}
+
       {/* "Count cash at open and close" (selling till Step 13): off by default; with it off nothing of it shows. */}
       {on && (
         <MadeHereSwitch

@@ -152,8 +152,11 @@ export function SetupChecklist() {
             <button
               type="button"
               onClick={() => {
-                void onboardingApi.featuresSeen().catch(() => undefined)
-                navigate('/app/company#selling-heading')
+                // Saved before leaving, so the checklist read on the way back doesn't still ask; offline it goes anyway.
+                void onboardingApi
+                  .featuresSeen()
+                  .catch(() => undefined)
+                  .finally(() => navigate('/app/company#selling-heading'))
               }}
               className={buttonClassName('secondary', 'min-h-10')}
             >

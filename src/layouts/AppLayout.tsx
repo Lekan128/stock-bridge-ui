@@ -82,7 +82,8 @@ export function AppLayout() {
         {/* data-scroll-container: this is the actual scroll region in this layout (the window
             itself never scrolls, since the root is h-screen overflow-hidden) - ScrollToTop
             targets it by that attribute on every navigation. */}
-        <main data-scroll-container className={`flex-1 overflow-y-auto p-6 ${onTill ? 'lg:overflow-hidden lg:p-0' : ''}`}>
+        {/* The bottom clears an iPhone's home bar, so the last thing on a page isn't on the phone's edge. */}
+        <main data-scroll-container className={`flex-1 overflow-y-auto p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] ${onTill ? 'lg:overflow-hidden lg:p-0' : ''}`}>
           <Outlet />
         </main>
       </div>

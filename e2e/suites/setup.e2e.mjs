@@ -119,10 +119,10 @@ await check('step 2: More than one asks the names, Head Office first; a missing 
   await page.getByRole('heading', { name: "What you'll use" }).waitFor()
 })
 
-await check("step 3 starts with what restaurants use; Tables sits under Bills; branch prices only with two branches", async () => {
+await check("step 3 starts with what restaurants use; Tables and Tabs side by side; branch prices only with two branches", async () => {
   await page.getByText(/Switched on: what restaurants, hotels and bars usually use/).waitFor()
   const on = async (name) => (await page.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')) === 'true'
-  for (const name of ['Areas', 'Record sales', 'Things you make', 'Bills (pay later)', 'Tables', 'Kitchen and bar tickets', 'Charges and taxes']) {
+  for (const name of ['Areas', 'Record sales', 'Things you make', 'Tables', 'Tabs (pay later)', 'Kitchen and bar tickets', 'Charges and taxes']) {
     assert(await on(name), `${name} is off`)
   }
   assert(!(await on('Count cash at open and close')), 'Count cash is on')
@@ -130,9 +130,10 @@ await check("step 3 starts with what restaurants use; Tables sits under Bills; b
   await page.getByText(/starting with Store, Kitchen and Bar/).waitFor()
   await page.getByText('Always included: stock, deliveries, counts, suppliers, purchase orders and staff.').waitFor()
   await page.screenshot({ path: SHOTS + '5-step3-restaurant-phone.png', fullPage: true })
-  await page.getByRole('switch', { name: 'Bills (pay later)', exact: true }).click()
-  assert((await page.getByRole('switch', { name: 'Tables', exact: true }).count()) === 0, 'Tables shown with Bills off')
-  await page.getByRole('switch', { name: 'Bills (pay later)', exact: true }).click()
+  // Tabs off leaves Tables as it was: neither sits under the other.
+  await page.getByRole('switch', { name: 'Tabs (pay later)', exact: true }).click()
+  assert(await on('Tables'), 'Tables went off with Tabs')
+  await page.getByRole('switch', { name: 'Tabs (pay later)', exact: true }).click()
   await page.getByRole('switch', { name: 'Count cash at open and close', exact: true }).click()
   // Without Record sales, the things that come with it are off and can't be switched on.
   await page.getByRole('switch', { name: 'Record sales', exact: true }).click()
