@@ -13,6 +13,8 @@ import { formatMoney } from '@/features/selling/money'
 import { openingUnit, unitsFor, usualPrice } from '@/features/selling/sale/saleLine'
 import type { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useBranchPrices } from '@/features/selling/branchPrices'
+import { LookEverywhere } from '@/features/search/LookEverywhere'
+import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 
 type Basket = ReturnType<typeof useSaleBasket>
 
@@ -105,6 +107,7 @@ export function SaleProductGrid({
   }, [search, searchResults, tab, top.data, onDevice, list, shown, server.data])
 
   // All first and chosen (owner, 2026-11-16); Top sellers next; then the company's categories.
+  const online = useOnlineStatus()
   const chips: { value: Tab; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'top', label: 'Top sellers' },
@@ -120,13 +123,18 @@ export function SaleProductGrid({
   return (
     <section data-tour="sale-grid" aria-label="Products" className="flex min-w-0 flex-col gap-2">
       {search !== '' ? (
-        <p className="text-sm text-neutral-600" aria-live="polite">
-          {searchAnswered
-            ? searchResults.length === 0
-              ? `Nothing matches “${search}”.`
-              : `${searchResults.length} ${searchResults.length === 1 ? 'match' : 'matches'} “${search}”`
-            : 'Looking…'}
-        </p>
+        <div className="flex flex-col items-start gap-1">
+          <p className="text-sm text-neutral-600" aria-live="polite">
+            {searchAnswered
+              ? searchResults.length === 0
+                ? `Nothing matches “${search}”.`
+                : `${searchResults.length} ${searchResults.length === 1 ? 'match' : 'matches'} “${search}”`
+              : 'Looking…'}
+          </p>
+          {/* Unsent lines are kept as a draft (useSaleBasket), so leaving to look everywhere loses nothing. Online
+              only: Search asks the server. */}
+          {searchAnswered && searchResults.length === 0 && online && <LookEverywhere query={search} />}
+        </div>
       ) : (
         <div role="group" aria-label="Show" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           {chips.map((chip) => (

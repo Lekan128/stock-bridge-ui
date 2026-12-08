@@ -15,6 +15,7 @@ import { sellingApi } from '@/features/selling/sellingApi'
 import type { SellingSettings } from '@/features/selling/types'
 import { useSellingSettings } from '@/features/selling/useSellingSettings'
 import { ReachTag, SettingLine, SettingSwitch, StatePill } from '@/features/settings/parts'
+import { SETTING_LINES, type SettingLineId } from '@/features/settings/settingsLines'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
 
@@ -29,15 +30,9 @@ import { isAppError } from '@/types/api'
  * - Changing waits for a connection (Pattern C part 5).
  *
  * `slots` are the lines Settings builds from each branch (Tables, Tickets, Charges, Payment accounts, Categories),
- * placed between the switches here so the order is the one people learn.
+ * placed between the switches here so the order is the one people learn. Each line's name and description are in
+ * settingsLines.ts, which Search reads too.
  */
-export const SELLING_WORDS = {
-  sales: 'Your till on any phone: ring up what you sell, stock goes down by itself, and you see each day’s takings.',
-  make: 'Your recipes: selling a plate of jollof takes its rice, oil and tomatoes out of stock.',
-  tabs: 'Like a bar tab: kept open for someone not at a table, a customer at the bar, a room or a party, and paid when they’re done.',
-  cash: 'Count the cash drawer when the day starts and when it ends, so any difference shows. Cash only: transfers and POS go straight to your accounts.',
-  prices: 'Like each branch having its own menu board.',
-}
 
 export function SellingLines({
   slots,
@@ -93,7 +88,7 @@ export function SellingLines({
 
   return (
     <>
-      <SettingLine id="record-sales" name="Record sales" help={SELLING_WORDS.sales} aside={control('record-sales', on, (next) => void change(next), saving)}>
+      <SettingLine id="record-sales" aside={control('record-sales', on, (next) => void change(next), saving)}>
         {every && <div className="mt-1.5">{every}</div>}
         {changedLine(settings.changedAt, settings.changedByName, on)}
         {/* The one next step once it is on: old prices waiting to be checked, or adding prices. */}
@@ -128,8 +123,6 @@ export function SellingLines({
 
       <ToggleLine
         id="sell-things-you-make"
-        name="Sell things you make"
-        help={SELLING_WORDS.make}
         value={settings.sellsMadeHere === true}
         save={sellingApi.updateMadeHere}
         onText="You can now add things you make."
@@ -143,8 +136,6 @@ export function SellingLines({
 
       <ToggleLine
         id="tabs"
-        name="Tabs (pay later)"
-        help={SELLING_WORDS.tabs}
         value={settings.keepsBills === true}
         save={sellingApi.updateKeepsBills}
         onText="Tabs are on. Start one from Record a sale."
@@ -166,8 +157,6 @@ export function SellingLines({
 
       <ToggleLine
         id="count-cash"
-        name="Count cash at open and close"
-        help={SELLING_WORDS.cash}
         value={settings.countsCash === true}
         save={sellingApi.updateCountsCash}
         onText="Cashiers will start and close their drawers."
@@ -194,8 +183,6 @@ export function SellingLines({
 /** A company-wide switch that comes with Record sales: greyed, with no switch, while selling is off. */
 function ToggleLine({
   id,
-  name,
-  help,
   value,
   save,
   onText,
@@ -209,9 +196,7 @@ function ToggleLine({
   needsSales,
   children,
 }: {
-  id: string
-  name: string
-  help: string
+  id: SettingLineId
   value: boolean
   save: (on: boolean) => Promise<SellingSettings>
   onText: string
@@ -244,7 +229,7 @@ function ToggleLine({
     <StatePill on={value} />
   )
   return (
-    <SettingLine id={id} name={name} help={help} aside={aside} muted={!on}>
+    <SettingLine id={id} aside={aside} muted={!on}>
       {needsSales}
       {on && reach && <div className="mt-1.5">{reach}</div>}
       {on && changed}
@@ -378,8 +363,7 @@ function BranchPricesLine({
   return (
     <SettingLine
       id="branch-prices"
-      name="Different prices at each branch"
-      help={`${SELLING_WORDS.prices} ${on ? 'On: each branch chooses its prices on its page under Branches.' : 'Off: one price list for every branch.'}`}
+      help={`${SETTING_LINES['branch-prices'].help} ${on ? 'On: each branch chooses its prices on its page under Branches.' : 'Off: one price list for every branch.'}`}
       aside={aside}
       muted={!sells}
     >

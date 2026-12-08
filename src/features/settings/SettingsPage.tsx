@@ -27,6 +27,7 @@ import {
   StateLink,
   StatePill,
 } from '@/features/settings/parts'
+import type { SettingLineId } from '@/features/settings/settingsLines'
 import { usersApi } from '@/features/users/api/usersApi'
 import { rolesApi } from '@/features/users/api/rolesApi'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -87,7 +88,7 @@ export function SettingsPage() {
   const code = client?.currency ?? 'NGN'
   const sellingSlots = {
                 tables: (
-                  <BranchLine id="tables" name="Tables" sells={sells} help="Like a waiter’s pad for each table: its bill stays open while people order, and you see which tables are waiting to pay.">
+                  <BranchLine id="tables" sells={sells}>
                     {perBranch('selling', (branch) => {
                       const count = (branch.tables ?? []).filter((table) => table.active).length
                       return count ? `${count} ${count === 1 ? 'table' : 'tables'}` : 'no tables'
@@ -96,7 +97,7 @@ export function SettingsPage() {
                 ),
                 tickets: <TicketsLine sells={sells} branches={open} multi={isMultiBranch} canChange={canBranches} branchPage={branchPage} />,
                 charges: (
-                  <BranchLine id="charges" name="Charges and taxes" sells={sells} help="The VAT or service charge at the bottom of every receipt.">
+                  <BranchLine id="charges" sells={sells}>
                     {perBranch('selling', (branch) => {
                       const charges = (branch.charges ?? []).filter((charge) => charge.active !== false)
                       return charges.length ? charges.map(chargeLabel).join(', ') : 'none on'
@@ -106,9 +107,7 @@ export function SettingsPage() {
                 accounts: (
                   <BranchLine
                     id="payment-accounts"
-                    name="Payment accounts"
                     sells={sells}
-                    help="Where the money goes: the bank accounts and POS machines each branch takes payment into."
                   >
                     {perBranch('accounts', (branch) => {
                       const count = (branch.paymentAccounts ?? []).filter((account) => account.active).length
@@ -154,25 +153,19 @@ export function SettingsPage() {
           <SettingsGroup title="Stock">
             <SettingLine
               id="areas"
-              name="Areas"
-              help="The rooms your stock lives in at each branch, like the store room, kitchen and bar. Move stock between them and see what each holds."
             >
               {perBranch('areas', (branch) => {
                 const areas = (branch.areas ?? []).filter((area) => area.active)
                 return areas.length > 1 ? areas.map((area) => area.name).join(', ') : 'one place, no areas yet'
               })}
             </SettingLine>
-            <SettingLine id="units" name="Units" help="Count the way the market does: rice by the bag, the kg or the derica." aside={<IncludedPill />} />
+            <SettingLine id="units" aside={<IncludedPill />} />
             <SettingLine
               id="stock-counts"
-              name="Stock counts"
-              help="Your stock-take: count what’s on the shelf. The app’s figure is corrected to match, and the difference goes into the history."
               aside={<IncludedPill />}
             />
             <SettingLine
               id="stock-alerts"
-              name="Stock alerts"
-              help="A note to reorder before the shelf is empty, at the level you set on each product."
               aside={<IncludedPill />}
             />
             <AutomaticSkusLine canChange={canProducts} />
@@ -190,17 +183,13 @@ export function SettingsPage() {
         <div className="lg:col-start-1">
           {!isVendor && (
             <SettingsGroup title="Buying">
-              <SettingLine id="suppliers" name="Suppliers" help="Your suppliers’ book: who you buy from, with their prices and packs." aside={<IncludedPill />} />
+              <SettingLine id="suppliers" aside={<IncludedPill />} />
               <SettingLine
                 id="purchase-orders"
-                name="Purchase orders"
-                help="The order you send a supplier, checked against what arrives at the door."
                 aside={<IncludedPill />}
               />
               <SettingLine
                 id="purchase-history"
-                name="Purchase history"
-                help="Your receipts book: everything you’ve bought and received, with what you paid."
                 aside={<IncludedPill />}
               />
             </SettingsGroup>
@@ -212,14 +201,10 @@ export function SettingsPage() {
             <PeopleLine canUsers={has(PERMISSIONS.MANAGE_USERS)} canRoles={has(PERMISSIONS.MANAGE_ROLES)} />
             <SettingLine
               id="quick-mode"
-              name="Quick mode"
-              help="Like a lift’s buttons: big ones for the few things each person does all day."
               aside={<IncludedPill />}
             />
             <SettingLine
               id="notifications"
-              name="Notifications"
-              help="A tap on the shoulder from your phone: a new ticket, an order ready, stock someone asked you for. Each person chooses on their own phone."
               aside={<IncludedPill />}
             >
               <div className="mt-1.5">
@@ -250,9 +235,9 @@ function MapRow({ to, name, detail }: { to: string; name: string; detail: string
 }
 
 /** A selling line decided by what each branch has added: no switch (§4.5, "don't ask what can be detected"). */
-function BranchLine({ id, name, help, sells, children }: { id: string; name: string; help: string; sells: boolean; children: ReactNode }) {
+function BranchLine({ id, sells, children }: { id: SettingLineId; sells: boolean; children: ReactNode }) {
   return (
-    <SettingLine id={id} name={name} help={help} muted={!sells}>
+    <SettingLine id={id} muted={!sells}>
       {sells ? children : <p className="mt-1 text-xs text-neutral-500">Comes with Record sales.</p>}
     </SettingLine>
   )
@@ -300,8 +285,6 @@ function TicketsLine({
   return (
     <SettingLine
       id="tickets"
-      name="Kitchen and bar tickets"
-      help="Like the order slips a kitchen works from: each order goes to the kitchen or bar that makes it."
       aside={aside}
       muted={!sells}
     >
@@ -352,8 +335,6 @@ function AutomaticSkusLine({ canChange }: { canChange: boolean }) {
   return (
     <SettingLine
       id="automatic-skus"
-      name="Automatic SKUs"
-      help="The code on each product’s label, made for you when nobody types one. Codes you already have are kept. Change how they’re made at any time; people allowed to can also change one product’s SKU by hand."
       aside={canChange && settings ? <SettingSwitch id="automatic-skus" on={on} disabled={busy || !online} onChange={(next) => void flip(next)} /> : undefined}
     >
       {canChange && settings && (
@@ -386,8 +367,6 @@ function CategoriesLine({ canManage }: { canManage: boolean }) {
   return (
     <SettingLine
       id="categories"
-      name="Categories"
-      help="The sections of your menu and shelves. A category of sides, like plantain or coleslaw, goes with a meal."
     >
       <div className="mt-1.5">
         <StateLink state={state} to={canManage ? '/app/products?categories=open' : undefined} />
@@ -415,8 +394,6 @@ function PeopleLine({ canUsers, canRoles }: { canUsers: boolean; canRoles: boole
   return (
     <SettingLine
       id="users-and-roles"
-      name="Users and roles"
-      help="Who works where, and the keys each role carries: which parts of the app it can open."
       aside={<IncludedPill />}
     >
       {(canUsers || canRoles) && (

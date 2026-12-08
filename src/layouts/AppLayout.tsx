@@ -4,7 +4,7 @@ import { BranchProvider } from '@/features/branches/BranchProvider'
 import { BranchQuestion } from '@/features/branches/BranchQuestion'
 import { MoveFromLink } from '@/features/moves/MoveFromLink'
 import { StartInQuickMode } from '@/features/quick/StartInQuickMode'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerificationBanner } from '@/features/profile/components/EmailVerificationBanner'
 import { Sidebar } from '@/layouts/Sidebar'
 import { Topbar } from '@/layouts/Topbar'
@@ -48,6 +48,19 @@ export function AppLayout() {
   useEffect(() => {
     startServiceWorker({ install: true })
   }, [])
+
+  // ⌘K (Ctrl K off a Mac) opens Search from anywhere on a laptop (SEARCH_PLAN.md). Not /: Inventory's / already
+  // means "search this list", and one key keeps one meaning.
+  const navigate = useNavigate()
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+      event.preventDefault()
+      navigate('/app/search')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate])
 
   // The workspace's own typeface (D4), on <html> so dialogs portaled to <body> share it.
   useEffect(() => {

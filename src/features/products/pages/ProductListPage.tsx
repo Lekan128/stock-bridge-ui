@@ -57,6 +57,7 @@ import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { StockWorthLine } from '@/features/selling/components/StockWorthLine'
 import { downloadBlob } from '@/utils/downloadBlob'
 import { NeedsALookList, lookSummary, useNeedsALook } from '@/features/products/NeedsALook'
+import { LookEverywhere } from '@/features/search/LookEverywhere'
 
 function isStockStatusFilter(value: string | null): value is StockStatusFilter {
   return value === 'OK' || value === 'LOW' || value === 'OUT'
@@ -703,6 +704,7 @@ export function ProductListPage() {
                   Show all products
                 </Button>
               )}
+              {!onlyInactiveExist && <LookEverywhere query={committedSearch} />}
             </div>
           ) : (
             <>
@@ -994,6 +996,7 @@ function OnDeviceList({
             Show all products
           </Button>
         )}
+        {!onlyInactiveExist && <LookEverywhere query={committedSearch} />}
       </div>
     )
   }

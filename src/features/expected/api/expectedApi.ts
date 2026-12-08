@@ -38,7 +38,7 @@ export const expectedApi = {
           vendorId: params.vendorId,
           page: params.page,
           size: params.size,
-          branchId: viewingBranchId(),
+          branchId: 'branchId' in params ? params.branchId : viewingBranchId(),
         },
       })
       .then((response) => response.data)

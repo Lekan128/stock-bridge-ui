@@ -20,6 +20,7 @@ import { neededWords, quantityWords } from '@/features/expected/expected'
 import type { ExpectedDelivery, PageResponse, PurchaseOrderCounts, PurchaseOrderView } from '@/features/expected/types'
 import { copy } from '@/features/imports/copy'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { LookEverywhere } from '@/features/search/LookEverywhere'
 
 const PAGE_SIZE = 20
 const text = expectedCopy.rows
@@ -196,6 +197,7 @@ export function ExpectedDeliveriesPage() {
           icon={PackageSearch}
           title={search ? text.emptySearch(search) : text.emptyTitle[view]}
           description={search ? undefined : text.emptyBody[view]}
+          action={search ? <LookEverywhere query={search} /> : undefined}
         />
       )}
 

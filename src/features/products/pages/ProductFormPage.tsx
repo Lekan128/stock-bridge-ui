@@ -286,7 +286,7 @@ export function ProductFormPage() {
   // "Create new product". Absent on every other way of reaching this route (a bookmark, the
   // edit link, a browser refresh), so it is read once, on the very first render, and never
   // fought with afterwards.
-  const location = useLocation() as { state?: { name?: string } }
+  const location = useLocation() as { state?: { name?: string }; search: string }
   const { showToast } = useToast()
   const { user, isVendor } = useAuth()
   // One product, one price, every branch (MULTI_BRANCH_UX_PLAN.md §5.14): the form says where a change
@@ -439,7 +439,7 @@ export function ProductFormPage() {
     // because `defaultValues` is only consulted on the form's first render; nothing re-reads it
     // after that, which is fine, since nothing navigates within this page without unmounting it.
     // A new product starts in pieces (owner, 2026-11-10: the stock unit is required, and one tap from kg or litres).
-    defaultValues: isEdit ? productFormDefaults() : { ...productFormDefaults(), unitOfMeasure: 'PIECE', name: location.state?.name ?? '' },
+    defaultValues: isEdit ? productFormDefaults() : { ...productFormDefaults(), unitOfMeasure: 'PIECE', name: location.state?.name ?? new URLSearchParams(location.search).get('name') ?? '' },
   })
 
   /**

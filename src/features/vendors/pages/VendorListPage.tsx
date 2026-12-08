@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Mail, Pencil, Phone, Plus, Search, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -46,8 +46,10 @@ export function VendorListPage() {
   const { showToast } = useToast()
   const [page, setPage] = useState(0)
   const [kind, setKind] = useState<KindFilter>('all')
-  const [searchInput, setSearchInput] = useState('')
-  const [search, setSearch] = useState('')
+  // Search's "All 3 suppliers called …" opens this page already searched (?q=).
+  const [params] = useSearchParams()
+  const [searchInput, setSearchInput] = useState(params.get('q') ?? '')
+  const [search, setSearch] = useState((params.get('q') ?? '').trim())
   const [formTarget, setFormTarget] = useState<FormTarget>(undefined)
   const [deleteTarget, setDeleteTarget] = useState<CompanyVendor | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -161,6 +163,7 @@ export function VendorListPage() {
         <EmptyVendorsState
           canManage={canManage}
           filtered={filtered}
+          search={search}
           onAdd={() => setFormTarget(null)}
           onClearFilters={() => {
             setSearchInput('')

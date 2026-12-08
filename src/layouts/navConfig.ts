@@ -20,6 +20,7 @@ import {
   Truck,
   Users,
   Warehouse,
+  Search,
   type LucideIcon,
 } from 'lucide-react'
 import { PERMISSIONS, type Permission } from '@/auth/permissions'
@@ -74,6 +75,8 @@ export interface NavItem {
   multiBranchOnly?: boolean
   /** Any one of these, where a screen serves several jobs (Transfers: receiving and sending). */
   anyOfPermissions?: Permission[]
+  /** A key that opens it from anywhere, shown beside it on a laptop: 'mod+k' is ⌘K on a Mac, Ctrl K elsewhere. */
+  shortcut?: 'mod+k'
 }
 
 export interface NavGroup {
@@ -119,6 +122,8 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     items: [
+      // First, so it's found before anything else (SEARCH_PLAN.md: an item in the menu, not a box in the top bar).
+      { path: '/app/search', label: 'Search', icon: Search, shortcut: 'mod+k' },
       { path: '/app', label: 'Dashboard', icon: LayoutDashboard, exact: true },
       // Selling till (owner, 2026-11-19): one tap for whoever sells, not a trip through Inventory. Its counter, a
       // table's bill, My sales today and Close the day all light it up.

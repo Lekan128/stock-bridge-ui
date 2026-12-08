@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { SETTING_LINES, type SettingLineId } from '@/features/settings/settingsLines'
 
 /**
  * The pieces every line in Settings is made of (SETTINGS_WAYFINDING_PLAN.md §4). A line has a plain name, one sentence
@@ -26,19 +27,20 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
  */
 export function SettingLine({
   id,
-  name,
   help,
   aside,
   muted = false,
   children,
 }: {
-  id: string
-  name: string
-  help: ReactNode
+  /** The line in settingsLines.ts: its name and description come from there, which is also what Search reads. */
+  id: SettingLineId
+  /** Only where the description says what's true now (Different prices at each branch); else the list's. */
+  help?: ReactNode
   aside?: ReactNode
   muted?: boolean
   children?: ReactNode
 }) {
+  const { name, help: listed } = SETTING_LINES[id]
   return (
     <li id={id} className="flex scroll-mt-20 items-start justify-between gap-4 px-4 py-3.5" data-setting={id}>
       <div className={`min-w-0 flex-1 ${muted ? 'opacity-60' : ''}`}>
@@ -46,7 +48,7 @@ export function SettingLine({
           {name}
         </p>
         <p id={`${id}-help`} className="mt-0.5 max-w-prose text-sm text-neutral-500">
-          {help}
+          {help ?? listed}
         </p>
         {children}
       </div>
