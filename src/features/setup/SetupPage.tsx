@@ -388,7 +388,7 @@ function lines(kind: BusinessKind | null, many: boolean): Line[] {
     },
     {
       key: 'madeHere',
-      title: 'Things you make',
+      title: 'Sell things you make',
       detail: 'Menu items made from your stock, like jollof rice from rice, oil and tomatoes. Selling one takes its ingredients out.',
       needsSales: true,
     },

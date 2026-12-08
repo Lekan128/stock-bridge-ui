@@ -268,7 +268,7 @@ await check('with Record sales off, what comes with it stays in place, greyed, a
   await sales.click()
   const undo = page.getByRole('status').filter({ hasText: 'Record sales is off' })
   await undo.waitFor()
-  for (const id of ['things-you-make', 'tables', 'tabs', 'tickets', 'charges', 'payment-accounts', 'count-cash', 'branch-prices']) {
+  for (const id of ['sell-things-you-make', 'tables', 'tabs', 'tickets', 'charges', 'payment-accounts', 'count-cash', 'branch-prices']) {
     const line = page.locator(`[data-setting="${id}"]`)
     assert((await line.count()) === 1, `${id} disappeared`)
     await line.getByText('Comes with Record sales.').waitFor()
@@ -277,7 +277,7 @@ await check('with Record sales off, what comes with it stays in place, greyed, a
   await page.screenshot({ path: SHOTS + '3-sales-off-phone.png', fullPage: true })
   await undo.getByRole('button', { name: 'Undo' }).click()
   await page.waitForFunction(() => document.querySelector('[aria-labelledby="record-sales-label"]')?.getAttribute('aria-checked') === 'true')
-  await page.getByRole('switch', { name: 'Things you make' }).waitFor()
+  await page.getByRole('switch', { name: 'Sell things you make' }).waitFor()
 })
 
 await check('Settings on a phone has no sideways scroll and passes axe', async () => {

@@ -127,8 +127,8 @@ export function SellingLines({
       </SettingLine>
 
       <ToggleLine
-        id="things-you-make"
-        name="Things you make"
+        id="sell-things-you-make"
+        name="Sell things you make"
         help={SELLING_WORDS.make}
         value={settings.sellsMadeHere === true}
         save={sellingApi.updateMadeHere}
