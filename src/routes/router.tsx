@@ -111,6 +111,11 @@ const FixProductDetailsPage = lazy(() =>
     default: m.FixProductDetailsPage,
   })),
 )
+const GroupsPage = lazy(() =>
+  import('@/pages/GroupsPage').then((m) => ({
+    default: m.GroupsPage,
+  })),
+)
 const ProductSkuSettingsPage = lazy(() =>
   import('@/pages/ProductSkuSettingsPage').then((m) => ({
     default: m.ProductSkuSettingsPage,
@@ -740,6 +745,15 @@ export function AppRoutes() {
             element={
               <RequirePermission permission={PERMISSIONS.CHANGE_SELLING_PRICES}>
                 <PriceSheetPage />
+              </RequirePermission>
+            }
+          />
+          {/* Settings › Groups (GADGET_SELLERS_PLAN.md §4): anyone who sees products sees them; changing needs MANAGE_PRODUCTS. */}
+          <Route
+            path="products/groups"
+            element={
+              <RequirePermission permission={PERMISSIONS.VIEW_PRODUCTS}>
+                <GroupsPage />
               </RequirePermission>
             }
           />

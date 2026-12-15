@@ -163,6 +163,9 @@ await check('add another like this: from the product\'s ⋯, everything copied b
   const sku = page.getByLabel('SKU', { exact: true })
   if (await sku.isVisible()) await sku.fill(`GD-COPY-${owner.unique}`)
   await nextUntil('Review')
+  // Its supplier came across, with its last price.
+  await page.locator('[data-review-line="suppliers"]').getByText(supplier.name).waitFor()
+  await page.screenshot({ path: SHOTS + '4b-copy-review.png', fullPage: true })
   await page.getByRole('button', { name: 'Create product' }).click()
   await page.waitForURL(/\/app\/products\/[0-9a-f-]{36}$/)
   const id = page.url().split('/').pop()
@@ -178,6 +181,75 @@ await check('add another like this: from the product\'s ⋯, everything copied b
   assert(copy.sku !== phone.sku, 'same SKU')
   const vendors = (await api(`/api/products/${id}/vendors`, { token })).json
   assert(vendors.length === 1 && vendors[0].companyVendorId === supplier.id, `${vendors.length} suppliers`)
+})
+
+// ------------------------------------------------------------------------------------------ 5
+await check('groups: off for a new company, so the form has no Group; Settings turns it on', async () => {
+  const before = (await api('/api/product-groups/settings', { token })).json
+  assert(before.on === false, 'Groups started on')
+  await page.goto(`${UI}/app/products/new`)
+  await heading('Basics').waitFor()
+  assert((await page.locator('#groupId').count()) === 0, 'Group shown while Groups is off')
+  await page.goto(`${UI}/app/settings`)
+  const line = page.locator('#groups')
+  await line.scrollIntoViewIfNeeded()
+  await page.getByRole('switch', { name: /Groups/ }).click()
+  await page.getByText('Groups on: products now have a Group to choose.').waitFor()
+  assert((await api('/api/product-groups/settings', { token })).json.on === true, 'not on in the API')
+  await page.screenshot({ path: SHOTS + '5-settings-groups.png' })
+})
+
+// ------------------------------------------------------------------------------------------ 6
+await check('groups: picked on the product, never made twice ("IPhone-13" is "iPhone 13")', async () => {
+  await page.goto(`${UI}/app/products/${phone.id}/edit`)
+  await page.locator('#groupId').click()
+  await page.getByRole('option', { name: /^\+ New group/ }).click()
+  await page.getByLabel('New group').fill('iPhone 13')
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.querySelector('#groupId')?.textContent?.includes('iPhone 13'))
+  await page.getByRole('button', { name: /^Save/ }).first().click()
+  await page.waitForURL(new RegExp(`/app/products/${phone.id}$`))
+  const saved = (await api(`/api/products/${phone.id}`, { token })).json
+  assert(saved.groupName === 'iPhone 13', `group ${saved.groupName}`)
+  // A second spelling is offered as the one already there.
+  await page.goto(`${UI}/app/products/new`)
+  await page.locator('#groupId').click()
+  await page.getByRole('option', { name: /^\+ New group/ }).click()
+  await page.getByLabel('New group').fill('IPhone-13')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await page.getByText('is already a group. Use it?').waitFor()
+  await page.getByRole('button', { name: 'Use iPhone 13' }).click()
+  const groups = (await api('/api/product-groups', { token })).json
+  assert(groups.length === 1, `${groups.length} groups`)
+})
+
+// ------------------------------------------------------------------------------------------ 7
+await check('groups page: rename, move to another group in a sheet (the old one goes), remove keeps the products', async () => {
+  const apple = (await api('/api/product-groups', { token, method: 'POST', body: { name: 'Apple phones' } })).json
+  await page.goto(`${UI}/app/products/groups`)
+  const row = (name) => page.locator(`[data-group-row="${name}"]`)
+  await row('iPhone 13').waitFor()
+  await row('iPhone 13').getByRole('button', { name: 'More for iPhone 13' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  await page.getByLabel('New name for iPhone 13').fill('iPhone 13 series')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await row('iPhone 13 series').waitFor()
+  await row('iPhone 13 series').getByRole('button', { name: 'More for iPhone 13 series' }).click()
+  await page.getByRole('menuitem', { name: 'Move to another group' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Move iPhone 13 series’s products' })
+  await sheet.waitFor()
+  await sheet.locator('#move-to-group').click()
+  await sheet.getByRole('option', { name: /^Apple phones/ }).click()
+  await page.screenshot({ path: SHOTS + '7-move-sheet.png' })
+  await sheet.getByRole('button', { name: 'Move to Apple phones' }).click()
+  await row('iPhone 13 series').waitFor({ state: 'detached' })
+  assert((await api(`/api/products/${phone.id}`, { token })).json.groupId === apple.id, 'not moved')
+  await row('Apple phones').getByRole('button', { name: 'More for Apple phones' }).click()
+  await page.getByRole('menuitem', { name: 'Remove group' }).click()
+  await page.getByRole('dialog', { name: 'Remove Apple phones?' }).getByRole('button', { name: 'Remove group' }).click()
+  await page.getByText('No groups yet.').waitFor()
+  const after = (await api(`/api/products/${phone.id}`, { token })).json
+  assert(after.id === phone.id && after.groupId == null, 'product gone or still grouped')
 })
 
 await browser.close()

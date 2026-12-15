@@ -39,6 +39,8 @@ import { queryKeys } from '@/data/queryKeys'
 import { useToast } from '@/components/useToast'
 import { productsApi } from '@/features/products/api/productsApi'
 import { CategoryField } from '@/features/products/categories/CategoryField'
+import { GroupField } from '@/features/products/groups/GroupField'
+import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import type { CompanyCategory } from '@/features/products/categories/types'
 import { useCompanyCategories } from '@/features/products/categories/useCompanyCategories'
 import { ImageUploadField } from '@/features/products/components/ImageUploadField'
@@ -407,6 +409,10 @@ export function ProductFormPage() {
     error: categoriesError,
     upsert: addCategory,
   } = useCompanyCategories(canViewCategories)
+  // Groups (V119): only where the company has them on (Settings › Stock); off for everyone until then.
+  const { on: groupsOn } = useGroupSettings(canViewCategories)
+  const { groups, loading: loadingGroups, upsert: addGroup } = useProductGroups(groupsOn && canViewCategories)
+  const [groupId, setGroupId] = useState('')
   // `options` (the whole fetched list) as well as the two role-filtered slices: §9.1's quantity
   // fields are counted in the product's PACK, and building that pack as a `UnitOption` needs to
   // resolve a PACKAGING-role code against the same list the stock unit is resolved against.
@@ -526,6 +532,7 @@ export function ProductFormPage() {
     )
     setRoughCost(product.estimatedCost != null ? String(product.estimatedCost) : '')
     setProductBranches({ all: product.forAllBranches !== false, ids: product.forBranchIds ?? [] })
+    setGroupId(product.groupId ?? '')
     if (copying) {
       setBranchesTouched(true)
       setMadeHereChoice(product.madeHere === true)
@@ -1054,6 +1061,8 @@ export function ProductFormPage() {
       const links = madeHere ? { links: [] } : supplierLinks(supplierDrafts, livePackOption)
       // The copied product's photo, unless another was picked or it was taken off.
       const copiedPhoto = likeId && !imageFile && !removeImage && likeProduct?.imageUrl ? { photoFromProductId: likeId } : {}
+      // Its group: set on a new one; on an edit, changed or taken out, and left alone while Groups is off.
+      const groupFields = !groupsOn ? {} : groupId ? { groupId } : isEdit && product?.groupId != null ? { clearGroup: true } : {}
       if ('problem' in links) {
         setSectionProblem({ step: 'suppliers', message: links.problem })
         setStep('suppliers')
@@ -1066,6 +1075,7 @@ export function ProductFormPage() {
               id,
               {
                 ...toProductUpdatePayload(values, product?.categoryId),
+                ...groupFields,
                 ...companyPriceFields(values),
                 ...branchPriceFields(),
                 ...(pricesByBranch ? { unitPrice: undefined } : {}),
@@ -1103,6 +1113,7 @@ export function ProductFormPage() {
                   ...(roughCost.trim() !== '' && Number.isFinite(Number(roughCost)) ? { estimatedCost: Number(roughCost) } : {}),
                   ...branchFields,
                   ...copiedPhoto,
+                  ...groupFields,
                 },
                 imageFile,
               )
@@ -1121,6 +1132,7 @@ export function ProductFormPage() {
                   ? { openingStock: { quantity: openingQuantity, companyVendorId: values.initialVendorId || undefined } }
                   : {}),
                 ...copiedPhoto,
+                ...groupFields,
               },
               imageFile,
             )
@@ -1317,10 +1329,11 @@ export function ProductFormPage() {
   const { data: linkedSuppliers } = useProductVendors(isEdit && canViewVendors ? id : undefined)
 
   // Copying a product: its suppliers become cards, each with its pack and last price, once.
-  const { data: likeSuppliers } = useProductVendors(likeId && canViewVendors ? likeId : undefined)
+  // The hook answers an empty list while it loads: only a loaded answer is copied.
+  const { data: likeSuppliers, loading: loadingLikeSuppliers } = useProductVendors(likeId && canViewVendors ? likeId : undefined)
   const copiedSuppliers = useRef(false)
   useEffect(() => {
-    if (copiedSuppliers.current || !likeProduct || !likeSuppliers) return
+    if (copiedSuppliers.current || !likeProduct || !likeSuppliers || loadingLikeSuppliers) return
     copiedSuppliers.current = true
     setSupplierDrafts(
       likeSuppliers
@@ -1339,7 +1352,7 @@ export function ProductFormPage() {
           }
         }),
     )
-  }, [likeProduct, likeSuppliers])
+  }, [likeProduct, likeSuppliers, loadingLikeSuppliers])
 
   /** The fields a step's Next checks. */
   function fieldsOf(stepId: StepId): (keyof ProductFormValues)[] {
@@ -1424,6 +1437,7 @@ export function ProductFormPage() {
       text: [
         reviewValues.name?.trim() || 'No name yet',
         categoryOptions.find((category) => category.id === reviewValues.categoryId)?.name,
+        groupsOn && groupId ? groups.find((group) => group.id === groupId)?.name : null,
         isMultiBranch ? `for ${productBranchesText(productBranches, nameOf)}` : null,
       ]
         .filter(Boolean)
@@ -1784,6 +1798,18 @@ export function ProductFormPage() {
         {categoryField && (
           <div>
             {categoryField}
+            {groupsOn && canViewCategories && (
+              <div className="mt-4">
+              <GroupField
+                value={groupId}
+                onChange={setGroupId}
+                groups={groups}
+                loading={loadingGroups}
+                canCreate={canManageProducts}
+                onCreated={addGroup}
+              />
+              </div>
+            )}
             {isVendor && <p className="mt-1.5 text-xs text-neutral-500">Only your team sees this. Changing it does not affect your listing.</p>}
           </div>
         )}

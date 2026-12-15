@@ -89,6 +89,13 @@ export const EXTRA_PAGES: ExtraPage[] = [
     anyOf: [PERMISSIONS.CHANGE_SELLING_PRICES],
   },
   {
+    path: '/app/products/groups',
+    label: 'Groups',
+    description: 'Rename, move or remove your groups of products',
+    words: ['groups', 'variants', 'variations', 'sizes', 'colours', 'options'],
+    anyOf: [PERMISSIONS.VIEW_PRODUCTS],
+  },
+  {
     path: '/app/products/sku-settings',
     label: 'Automatic SKUs',
     description: 'How product codes are made, like RICE-0001',

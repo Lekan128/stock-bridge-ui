@@ -12,6 +12,8 @@ import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { useCompany } from '@/features/company/hooks/useCompany'
 import { companyCategoriesApi } from '@/features/products/categories/api'
 import { productsApi } from '@/features/products/api/productsApi'
+import { productGroupsApi } from '@/features/products/groups/api'
+import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import { renderSku } from '@/features/products/skuPattern'
 import type { ProductSkuSettings } from '@/features/products/types'
 import { chargeLabel } from '@/features/selling/charges'
@@ -169,6 +171,7 @@ export function SettingsPage() {
               aside={<IncludedPill />}
             />
             <AutomaticSkusLine canChange={canProducts} />
+            <GroupsLine canChange={canChange} />
           </SettingsGroup>
         </div>
 
@@ -343,6 +346,40 @@ function AutomaticSkusLine({ canChange }: { canChange: boolean }) {
             state={on ? `Like ${renderSku(pattern, 1, 'Rice')}, for a product called Rice` : 'Off: each new SKU is typed in'}
             to="/app/products/sku-settings"
           />
+        </div>
+      )}
+    </SettingLine>
+  )
+}
+
+/** Groups (GADGET_SELLERS_PLAN.md §4): off until turned on; the way to the Groups page. */
+function GroupsLine({ canChange }: { canChange: boolean }) {
+  const { showToast } = useToast()
+  const online = useOnlineStatus()
+  const [busy, setBusy] = useState(false)
+  const settings = useGroupSettings()
+  const { groups } = useProductGroups(settings.on)
+
+  async function flip(next: boolean) {
+    setBusy(true)
+    try {
+      settings.setData(await productGroupsApi.setOn(next))
+      showToast(next ? 'Groups on: products now have a Group to choose.' : 'Groups off: products keep their group for when it’s back on.', 'success')
+    } catch (error) {
+      showToast(isAppError(error) ? error.message : "Couldn't change that. Try again.", 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SettingLine
+      id="groups"
+      aside={canChange && settings.loaded ? <SettingSwitch id="groups" on={settings.on} disabled={busy || !online} onChange={(next) => void flip(next)} /> : undefined}
+    >
+      {settings.on && (
+        <div className="mt-1.5">
+          <StateLink state={groups.length === 1 ? '1 group' : `${groups.length} groups`} to="/app/products/groups" />
         </div>
       )}
     </SettingLine>
