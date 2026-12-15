@@ -27,7 +27,9 @@ import { FormError } from '@/components/FormError'
 import { RequiredTag, TextField } from '@/components/TextField'
 import { FormSteps, type FormStep } from '@/features/products/components/FormSteps'
 import {
+  LOOSE,
   ProductSuppliersField,
+  SAME_PACK,
   supplierLinks,
   type SupplierDraft,
 } from '@/features/products/components/ProductSuppliersField'
@@ -353,6 +355,11 @@ export function ProductFormPage() {
   const { product, loading: loadingProduct, error: productError, refetch: refetchProduct } = useProduct(id, {
     requireFresh: true,
   })
+  // "Add another like this" (GADGET_SELLERS_PLAN.md §5): /app/products/new?like=<id> starts from that product,
+  // everything copied but its SKU and stock, so only the name (the size, the colour) and the price need changing.
+  const likeId = !isEdit ? (new URLSearchParams(location.search).get('like') ?? undefined) : undefined
+  const { product: likeProduct, loading: loadingLike } = useProduct(likeId, { requireFresh: true })
+  const source = product ?? likeProduct
   useEffect(() => {
     if (!isEdit || !id || product?.madeHere !== true || madeWithLoaded) return
     let live = true
@@ -490,9 +497,11 @@ export function ProductFormPage() {
   const filledFromProductId = useRef<string | null>(null)
 
   useEffect(() => {
+    const product = source
     if (!product) return
     if (filledFromProductId.current === product.id) return
     filledFromProductId.current = product.id
+    const copying = !isEdit
 
     // §9.1: `low_stock_alert_at` counts packs whenever the row declares one. Storage did not
     // change — the server still holds it in stock units — so an edit divides on the way in and
@@ -517,9 +526,13 @@ export function ProductFormPage() {
     )
     setRoughCost(product.estimatedCost != null ? String(product.estimatedCost) : '')
     setProductBranches({ all: product.forAllBranches !== false, ids: product.forBranchIds ?? [] })
+    if (copying) {
+      setBranchesTouched(true)
+      setMadeHereChoice(product.madeHere === true)
+    }
     reset({
       name: product.name,
-      sku: product.sku,
+      sku: copying ? '' : product.sku,
       description: product.description ?? '',
       brand: product.brand ?? '',
       unitOfMeasure: product.unitOfMeasure ?? '',
@@ -552,7 +565,7 @@ export function ProductFormPage() {
           : String(price.unitPrice)
     }
     setBranchPriceValues(own)
-  }, [product, reset, unitOfMeasureOptions, baseOptions, requiresSellingPrice])
+  }, [source, isEdit, reset, unitOfMeasureOptions, baseOptions, requiresSellingPrice])
 
   /**
    * Live values for the pack group's self-explaining copy. Read through `watch` rather than
@@ -605,7 +618,8 @@ export function ProductFormPage() {
    * picked from the device cannot be stored with the draft — and the restore note says so.
    */
   const online = useOnlineStatus()
-  const draft = useDraft<ProductDraft>('product:new', !isEdit)
+  // Not while copying a product: the copy is the starting point, and a draft offered over it would confuse.
+  const draft = useDraft<ProductDraft>('product:new', !isEdit && !likeId)
   const [restoredDraft, setRestoredDraft] = useState(false)
   /** A draft for a different product than the name just typed into search: offered, not applied. */
   const [offeredDraft, setOfferedDraft] = useState<ProductDraft | null>(null)
@@ -1038,6 +1052,8 @@ export function ProductFormPage() {
       // request rather than becoming a new field on it.
       const lowStockThreshold = toStockUnits(values.lowStockThreshold)
       const links = madeHere ? { links: [] } : supplierLinks(supplierDrafts, livePackOption)
+      // The copied product's photo, unless another was picked or it was taken off.
+      const copiedPhoto = likeId && !imageFile && !removeImage && likeProduct?.imageUrl ? { photoFromProductId: likeId } : {}
       if ('problem' in links) {
         setSectionProblem({ step: 'suppliers', message: links.problem })
         setStep('suppliers')
@@ -1086,6 +1102,7 @@ export function ProductFormPage() {
                   madeHere: true,
                   ...(roughCost.trim() !== '' && Number.isFinite(Number(roughCost)) ? { estimatedCost: Number(roughCost) } : {}),
                   ...branchFields,
+                  ...copiedPhoto,
                 },
                 imageFile,
               )
@@ -1103,6 +1120,7 @@ export function ProductFormPage() {
                 ...(openingQuantity != null && openingQuantity > 0
                   ? { openingStock: { quantity: openingQuantity, companyVendorId: values.initialVendorId || undefined } }
                   : {}),
+                ...copiedPhoto,
               },
               imageFile,
             )
@@ -1298,6 +1316,31 @@ export function ProductFormPage() {
   // The suppliers it already has, on an edit.
   const { data: linkedSuppliers } = useProductVendors(isEdit && canViewVendors ? id : undefined)
 
+  // Copying a product: its suppliers become cards, each with its pack and last price, once.
+  const { data: likeSuppliers } = useProductVendors(likeId && canViewVendors ? likeId : undefined)
+  const copiedSuppliers = useRef(false)
+  useEffect(() => {
+    if (copiedSuppliers.current || !likeProduct || !likeSuppliers) return
+    copiedSuppliers.current = true
+    setSupplierDrafts(
+      likeSuppliers
+        .filter((supplier) => supplier.companyVendorActive)
+        .map((supplier) => {
+          const unit = supplier.defaultPackagingUnit
+          const size = supplier.defaultPackagingSize
+          const samePack = unit != null && unit === likeProduct.packagingUnit && size === likeProduct.packagingSize
+          const factor = unit != null && size != null ? size : 1
+          return {
+            key: `s-${supplier.id}`,
+            companyVendorId: supplier.companyVendorId,
+            pack: samePack ? SAME_PACK : unit != null && size != null ? unit : LOOSE,
+            size: !samePack && unit != null && size != null ? String(size) : '',
+            price: supplier.lastCostPrice != null ? String(Math.round(supplier.lastCostPrice * factor * 100) / 100) : '',
+          }
+        }),
+    )
+  }, [likeProduct, likeSuppliers])
+
   /** The fields a step's Next checks. */
   function fieldsOf(stepId: StepId): (keyof ProductFormValues)[] {
     return (Object.keys(FIELD_STEP) as (keyof ProductFormValues)[]).filter((field) => FIELD_STEP[field] === stepId)
@@ -1466,7 +1509,7 @@ export function ProductFormPage() {
   ]
 
 
-  if (isEdit && loadingProduct) {
+  if ((isEdit && loadingProduct) || (likeId && loadingLike)) {
     return <ProductFormSkeleton />
   }
 
@@ -1515,9 +1558,16 @@ export function ProductFormPage() {
           </div>
         ) : (
           <div>
-            <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Add product</h1>
-            {/* What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves. */}
-            <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">{likeProduct ? 'Add another like this' : 'Add product'}</h1>
+            {likeProduct ? (
+              <p className="text-sm text-neutral-600">
+                Copied from <strong className="font-medium text-neutral-800">{likeProduct.name}</strong>. Change the name and anything
+                else that differs, like the size or the price. Stock starts at nothing.
+              </p>
+            ) : (
+              // What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves.
+              <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            )}
           </div>
         )}
       </div>
@@ -1626,7 +1676,7 @@ export function ProductFormPage() {
           <ImageUploadField
             compact
             file={imageFile}
-            existingImageUrl={product?.imageUrl}
+            existingImageUrl={source?.imageUrl}
             removed={removeImage}
             onFileSelect={handleImageFileSelect}
             onRemove={() => setRemoveImage(true)}

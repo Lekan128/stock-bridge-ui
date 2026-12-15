@@ -257,6 +257,8 @@ export interface InitialVendorPayload {
 }
 
 export interface ProductFormPayload {
+  /** "Add another like this": with no photo sent, the server uses this product's photo. */
+  photoFromProductId?: string
   /** Made here, not kept in stock (API V90): create only, and only with "Sell things you make" on. */
   madeHere?: boolean
   /** A made-here item's rough cost to make one. */

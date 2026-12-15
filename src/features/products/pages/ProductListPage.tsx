@@ -10,7 +10,7 @@ import { ReceivedSheet } from '@/features/moves/ReceivedSheet'
 import { useMoveSheet } from '@/features/moves/useMoveSheet'
 import { useMoveIntent } from '@/features/moves/moveIntent'
 import { BranchLevelDialog } from '@/features/branches/BranchLevelDialog'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -180,10 +180,24 @@ export function ProductListPage() {
   const [search, setSearch] = useState(committedSearch)
   // Settings → Categories opens them here (`?categories=open`, SETTINGS_WAYFINDING_PLAN.md).
   const [manageCategoriesOpen, setManageCategoriesOpen] = useState(() => searchParams.get('categories') === 'open')
-  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  // Ticks stay through search, filters, pages and opening a product, until Clear or the tab closes
+  // (GADGET_SELLERS_PLAN.md §9.7). Kept per person, so a tab signed in as someone else never sees them.
+  const ticksKey = `inventory-ticks:${user?.id ?? ''}`
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => readTicks(ticksKey).ids)
+  /** The ticked products' names, for "Show only these" when some aren't on screen. */
+  const [tickedNames, setTickedNames] = useState<Record<string, string>>(() => readTicks(ticksKey).names)
+  const [showingTicked, setShowingTicked] = useState(false)
   const [addProductOpen, setAddProductOpen] = useState(false)
   /** Phone selection (long press) is a mode; the desktop table's checkboxes are always there. */
-  const [selecting, setSelecting] = useState(false)
+  const [selecting, setSelecting] = useState(() => readTicks(ticksKey).ids.length > 0)
+  useEffect(() => {
+    writeTicks(ticksKey, selectedIds, tickedNames)
+    // Unticking the last one ends selecting, the same as Clear.
+    if (selectedIds.length === 0) {
+      setSelecting(false)
+      setShowingTicked(false)
+    }
+  }, [ticksKey, selectedIds, tickedNames])
   const searchRef = useRef<HTMLInputElement>(null)
 
   /**
@@ -396,22 +410,44 @@ export function ProductListPage() {
    */
   function handleSendSelected() {
     navigate(`/app/transfers/send?products=${selectedIds.join(',')}`)
+    clearTicks()
   }
 
   function handleMoveSelected() {
     moveSheet.open(selectedIds)
   }
 
+  // Going on to do something with them is the end of this selection: ticks kept for later would surprise.
   function handleStockInSelected() {
     navigate(`/app/products/import/new?kind=STOCK_IN&productIds=${selectedIds.join(',')}`)
+    clearTicks()
   }
 
   function toggleSelected(id: string, selected: boolean) {
-    setSelectedIds((current) => (selected ? [...current, id] : current.filter((entry) => entry !== id)))
+    setSelectedIds((current) => (selected ? [...current.filter((entry) => entry !== id), id] : current.filter((entry) => entry !== id)))
+    if (selected) rememberNames(shownRef.current.filter((product) => product.id === id))
+  }
+
+  function rememberNames(products: Product[]) {
+    if (products.length === 0) return
+    setTickedNames((current) => {
+      const next = { ...current }
+      for (const product of products) next[product.id] = product.name
+      return next
+    })
+  }
+
+  function clearTicks() {
+    setSelectedIds([])
+    setTickedNames({})
+    setSelecting(false)
+    setShowingTicked(false)
   }
 
   function toggleAllOnPage(selected: boolean) {
-    const idsOnPage = (onDevice ? renderedProducts : (data?.content ?? [])).map((product) => product.id)
+    const onPage = onDevice ? renderedProducts : (data?.content ?? [])
+    const idsOnPage = onPage.map((product) => product.id)
+    if (selected) rememberNames(onPage)
     setSelectedIds((current) =>
       selected
         ? [...current.filter((id) => !idsOnPage.includes(id)), ...idsOnPage]
@@ -636,6 +672,17 @@ export function ProductListPage() {
       {/* The skeleton is for the FIRST load only. After that the rows on screen stay put while the
           next answer loads — dimmed, with a thin bar — instead of the whole table unmounting into
           a skeleton on every keystroke, chip and page turn. */}
+      {showingTicked && selectedIds.length > 0 && (
+        <TickedList
+          ids={selectedIds}
+          names={tickedNames}
+          onUntick={(id) => toggleSelected(id, false)}
+          onShowAll={() => setShowingTicked(false)}
+        />
+      )}
+
+      {/* Hidden, not taken away, while only the ticked show: the search, page and scroll are where they were. */}
+      <div hidden={showingTicked && selectedIds.length > 0} className="flex flex-col gap-4">
       {onDevice && (
         <OnDeviceList
           list={catalogList}
@@ -661,7 +708,9 @@ export function ProductListPage() {
                 onMove={canMove ? handleMoveSelected : undefined}
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
-                onClear={() => setSelectedIds([])}
+                onClear={clearTicks}
+                showingTicked={showingTicked}
+                onToggleShowTicked={() => setShowingTicked((on) => !on)}
               />
             ) : null
           }
@@ -735,7 +784,9 @@ export function ProductListPage() {
                 onMove={canMove ? handleMoveSelected : undefined}
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
-                onClear={() => setSelectedIds([])}
+                onClear={clearTicks}
+                showingTicked={showingTicked}
+                onToggleShowTicked={() => setShowingTicked((on) => !on)}
               />
               )}
               <div className="hidden overflow-hidden rounded-lg border border-neutral-200 bg-white md:block">
@@ -758,6 +809,8 @@ export function ProductListPage() {
           <Pagination page={data.number} totalPages={data.totalPages} onPageChange={handlePageChange} />
         </div>
       )}
+
+      </div>
 
       {/* Said once, quietly, where a keyboard user is looking: under the list. */}
       <p className="hidden text-xs text-neutral-500 md:block">
@@ -786,10 +839,9 @@ export function ProductListPage() {
         onSendSelected={handleSendSelected}
         onMoveSelected={canMove ? handleMoveSelected : undefined}
         onSetLevelSelected={levelBranch ? () => setSettingLevel(true) : undefined}
-        onDoneSelecting={() => {
-          setSelecting(false)
-          setSelectedIds([])
-        }}
+        onDoneSelecting={clearTicks}
+        showingSelected={showingTicked}
+        onToggleShowSelected={() => setShowingTicked((on) => !on)}
       />
 
       {stockActions.sheet}
@@ -803,8 +855,7 @@ export function ProductListPage() {
           onClose={() => setSettingLevel(false)}
           onDone={() => {
             setSettingLevel(false)
-            setSelectedIds([])
-            setSelecting(false)
+            clearTicks()
           }}
         />
       )}
@@ -834,8 +885,13 @@ function SelectionBar({
   moveLabel,
   onSetLevel,
   onClear,
+  showingTicked = false,
+  onToggleShowTicked,
 }: {
   count: number
+  /** Show only the ticked products (GADGET_SELLERS_PLAN.md §9.7). */
+  showingTicked?: boolean
+  onToggleShowTicked?: () => void
   onStockIn?: () => void
   /** Send the selected products to another branch (MULTI_BRANCH_UX_PLAN.md §5.4). */
   onSend?: () => void
@@ -849,9 +905,16 @@ function SelectionBar({
 }) {
   return (
     <div className="hidden items-center justify-between gap-3 rounded-lg border border-primary-200 bg-primary-50 px-4 py-2.5 md:flex">
-      <p className="text-sm font-medium text-primary-900">
-        {count} product{count === 1 ? '' : 's'} selected
-      </p>
+      <div className="flex items-center gap-3">
+        <p className="text-sm font-medium text-primary-900">
+          {count} product{count === 1 ? '' : 's'} selected
+        </p>
+        {onToggleShowTicked && (
+          <button type="button" onClick={onToggleShowTicked} aria-pressed={showingTicked} className="text-sm font-medium text-primary-700 hover:underline">
+            {showingTicked ? 'Show all products' : 'Show only these'}
+          </button>
+        )}
+      </div>
       <div className="flex items-center gap-2">
         {onStockIn && (
           <Button variant="secondary" onClick={onStockIn}>
@@ -1038,4 +1101,61 @@ function OnDeviceList({
 
 function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="rounded-sm border border-neutral-200 bg-white px-1 font-sans text-[11px] text-neutral-600">{children}</kbd>
+}
+
+interface Ticks {
+  ids: string[]
+  names: Record<string, string>
+}
+
+function readTicks(key: string): Ticks {
+  try {
+    const raw = window.sessionStorage.getItem(key)
+    if (!raw) return { ids: [], names: {} }
+    const parsed = JSON.parse(raw) as Partial<Ticks>
+    return { ids: Array.isArray(parsed.ids) ? parsed.ids : [], names: parsed.names ?? {} }
+  } catch {
+    return { ids: [], names: {} }
+  }
+}
+
+function writeTicks(key: string, ids: string[], names: Record<string, string>) {
+  try {
+    if (ids.length === 0) window.sessionStorage.removeItem(key)
+    else {
+      const kept: Record<string, string> = {}
+      for (const id of ids) if (names[id]) kept[id] = names[id]
+      window.sessionStorage.setItem(key, JSON.stringify({ ids, names: kept }))
+    }
+  } catch {
+    // Private mode or full storage: ticks still work, they just don't outlive the page.
+  }
+}
+
+/** "Show only these": the ticked products by name, each with Untick, wherever the list or search has got to. */
+function TickedList({ ids, names, onUntick, onShowAll }: { ids: string[]; names: Record<string, string>; onUntick: (id: string) => void; onShowAll: () => void }) {
+  return (
+    <section aria-label="Ticked products" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-neutral-900">
+          {ids.length} ticked
+        </h2>
+        <button type="button" onClick={onShowAll} className="text-sm font-medium text-primary-700 hover:underline">
+          Show all products
+        </button>
+      </div>
+      <ul className="divide-y divide-neutral-100 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+        {ids.map((id) => (
+          <li key={id} className="flex items-center justify-between gap-3 px-4 py-3">
+            <Link to={`/app/products/${id}`} className="min-w-0 truncate text-sm font-medium text-neutral-900 hover:underline">
+              {names[id] ?? 'A ticked product'}
+            </Link>
+            <button type="button" onClick={() => onUntick(id)} className="shrink-0 text-sm font-medium text-primary-700 hover:underline">
+              Untick
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { ArrowLeftRight, MessageSquarePlus, PackagePlus, Truck } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Gauge, MessageSquarePlus, PackagePlus, Truck } from 'lucide-react'
 import { Button } from '@/components/Button'
+import { OverflowMenu, type OverflowMenuItem } from '@/components/OverflowMenu'
 import { InventoryActions, type InventoryBarProps } from '@/features/products/components/InventoryBar'
 
 export interface InventoryActionBarProps extends InventoryBarProps {
@@ -16,14 +17,18 @@ export interface InventoryActionBarProps extends InventoryBarProps {
   onMoveSelected?: () => void
   /** One low-stock level for the selection at this branch (Phase 4). */
   onSetLevelSelected?: () => void
+  /** Clear: unticks everything and leaves selecting (was "Done"; the laptop's word, GADGET_SELLERS_PLAN.md §9.7). */
   onDoneSelecting: () => void
+  /** "3 selected": show only the ticked products (and back), so ticks a search hides can be seen. */
+  showingSelected?: boolean
+  onToggleShowSelected?: () => void
 }
 
 const BAR_HEIGHT = '4.5rem'
 
 /**
  * The Inventory list's actions on a phone (C1): pinned to the bottom, in reach of the thumb —
- * Record a delivery, Add product and "⋯"; while selecting, "3 selected · Stock in selected · Done".
+ * Record a delivery, Add product and "⋯"; while selecting, "3 selected · Stock in · Move · ⋯ · Clear".
  * Publishes its height so toasts rise above it.
  */
 export function InventoryActionBar(props: InventoryActionBarProps) {
@@ -38,7 +43,21 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
     moveLabel,
     onSetLevelSelected,
     onDoneSelecting,
+    showingSelected = false,
+    onToggleShowSelected,
   } = props
+
+  // One action in words (Stock in, or Send where stock can't come in); Move as an icon; the rest in this bar's own
+  // "⋯" (owner, 2026-12-15), so the bar fits a phone however many there are.
+  const sendInWords = !canStockInSelected && !!canSendSelected && !!onSendSelected
+  const more: OverflowMenuItem[] = [
+    ...(canSendSelected && onSendSelected && !sendInWords
+      ? [{ label: 'Send to another branch', icon: <Truck className="h-4 w-4 text-neutral-500" aria-hidden="true" />, onSelect: onSendSelected, disabled: selectedCount === 0 }]
+      : []),
+    ...(onSetLevelSelected
+      ? [{ label: 'Set low-stock level', icon: <Gauge className="h-4 w-4 text-neutral-500" aria-hidden="true" />, onSelect: onSetLevelSelected, disabled: selectedCount === 0 }]
+      : []),
+  ]
 
   useEffect(() => {
     const root = document.documentElement
@@ -56,39 +75,53 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
     >
       {selecting ? (
         <>
-          <p className="min-w-0 flex-1 text-sm font-medium text-neutral-900 tabular-nums" aria-live="polite">
-            {selectedCount} selected
-          </p>
+          {onToggleShowSelected ? (
+            <button
+              type="button"
+              onClick={onToggleShowSelected}
+              aria-pressed={showingSelected}
+              className="flex min-w-0 flex-1 items-center gap-1 text-left text-sm font-medium text-primary-700 tabular-nums"
+            >
+              <span aria-live="polite">{selectedCount} selected</span>
+              <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showingSelected ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <span className="sr-only">{showingSelected ? ', showing only these. Show all products' : '. Show only these'}</span>
+            </button>
+          ) : (
+            <p className="min-w-0 flex-1 text-sm font-medium text-neutral-900 tabular-nums" aria-live="polite">
+              {selectedCount} selected
+            </p>
+          )}
           {canStockInSelected && (
             <Button variant="action" onClick={onStockInSelected} disabled={selectedCount === 0}>
               <PackagePlus className="h-4 w-4" aria-hidden="true" />
               Stock in
             </Button>
           )}
-          {canSendSelected && onSendSelected && (
-            <Button variant={canStockInSelected ? 'secondary' : 'action'} onClick={onSendSelected} disabled={selectedCount === 0}>
+          {sendInWords && (
+            <Button variant="action" onClick={onSendSelected} disabled={selectedCount === 0}>
               <Truck className="h-4 w-4" aria-hidden="true" />
               Send
             </Button>
           )}
           {onMoveSelected && (
-            <Button variant="secondary" onClick={onMoveSelected} disabled={selectedCount === 0}>
+            <Button
+              variant="secondary"
+              onClick={onMoveSelected}
+              disabled={selectedCount === 0}
+              aria-label={moveLabel?.label ?? 'Move to an area'}
+              className="px-2.5"
+            >
+              {/* "Ask" for someone who mostly asks (Part 5). */}
               {moveLabel?.label.startsWith('Ask') ? (
                 <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
               ) : (
                 <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
               )}
-              {/* "Ask" for someone who mostly asks (Part 5). */}
-              {moveLabel?.short ?? 'Move'}
             </Button>
           )}
-          {onSetLevelSelected && (
-            <Button variant="secondary" onClick={onSetLevelSelected} disabled={selectedCount === 0}>
-              Level
-            </Button>
-          )}
+          {more.length > 0 && <OverflowMenu label="More for the ticked products" items={more} side="above" />}
           <Button variant="secondary" onClick={onDoneSelecting}>
-            Done
+            Clear
           </Button>
         </>
       ) : (

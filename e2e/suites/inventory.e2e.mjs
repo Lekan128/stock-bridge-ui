@@ -267,6 +267,50 @@ await check('phone: a long press starts selecting; taps add to it; the bar offer
   assert(page.url().includes(rice.id) && page.url().includes(oil.id), page.url())
 })
 
+await check('phone: ticks stay through a search and opening a product; "2 selected" shows only them; Clear ends it (§9.7)', async () => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`${UI}/app/products`)
+  // The list swaps to the phone's own copy of the catalogue once it's down: wait for that before touching cards.
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(500)
+  const cardFor = (name) => page.locator('div[data-product-row]').filter({ hasText: name })
+  const longPress = async (name) => {
+    const card = cardFor(name)
+    await card.waitFor()
+    await card.scrollIntoViewIfNeeded()
+    const box = await card.boundingBox()
+    await card.evaluate((el, [x, y]) => {
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', clientX: x, clientY: y, bubbles: true }))
+    }, [box.x + 60, box.y + 20])
+    await page.waitForTimeout(650)
+    await card.evaluate((el) => el.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true })))
+    await card.getByRole('link').click()
+  }
+  await longPress('Rice (c1)')
+  const bar = page.getByRole('region', { name: 'Selected products' })
+  await cardFor('Palm oil (c1)').getByRole('link').click()
+  await bar.getByText('2 selected').waitFor()
+  // A search that hides Rice keeps it ticked.
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('Beans')
+  await cardFor('Beans (c1)').waitFor()
+  await bar.getByText('2 selected').waitFor()
+  // "2 selected" shows only the ticked ones, Rice included though the search hides it.
+  await bar.getByRole('button', { name: /2 selected/ }).click()
+  const ticked = page.getByRole('region', { name: 'Ticked products' }).or(page.getByLabel('Ticked products'))
+  await ticked.getByText('Rice (c1)').waitFor()
+  await ticked.getByText('Palm oil (c1)').waitFor()
+  await page.screenshot({ path: SHOTS + '5-phone-ticked.png' })
+  // Opening a product and coming back keeps them.
+  await ticked.getByRole('link', { name: 'Rice (c1)' }).click()
+  await page.waitForURL(/\/app\/products\/[0-9a-f-]+$/)
+  await page.goBack()
+  await bar.getByText('2 selected').waitFor()
+  // Clear unticks everything and ends selecting.
+  await bar.getByRole('button', { name: 'Clear' }).click()
+  await page.getByRole('region', { name: 'Inventory actions' }).waitFor()
+  assert(!(await page.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('inventory-ticks:')))), 'ticks still kept after Clear')
+})
+
 await browser.close()
 const failed = results.filter((r) => r[0] === 'FAIL')
 console.log(`\n${results.length - failed.length}/${results.length} passed`)
