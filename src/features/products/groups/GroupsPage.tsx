@@ -107,7 +107,9 @@ export function GroupsPage() {
         </p>
       )}
 
-      {canManage && (
+      {/* Off means off (owner, 2026-12-16): no adding, renaming or moving until it's turned on. Products keep their
+          group meanwhile, so turning it back on finds them together again. */}
+      {on && canManage && (
         <form onSubmit={(event) => void add(event)} className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
             <div className="flex-1">
@@ -137,7 +139,7 @@ export function GroupsPage() {
         </form>
       )}
 
-      {loading && groups.length === 0 ? (
+      {!on ? null : loading && groups.length === 0 ? (
         <div className="flex justify-center py-10">
           <Spinner />
         </div>

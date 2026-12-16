@@ -13,3 +13,11 @@ export interface ProductGroupSettings {
 
 /** Mirrors the server's limit. */
 export const GROUP_NAME_MAX_LENGTH = 80
+
+/** A product already in a group, named before "Put in a group" moves it (§9.10). */
+export interface ProductInGroup {
+  productId: string
+  productName: string
+  groupId: string
+  groupName: string
+}

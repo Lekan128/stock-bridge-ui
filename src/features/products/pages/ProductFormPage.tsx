@@ -40,6 +40,7 @@ import { useToast } from '@/components/useToast'
 import { productsApi } from '@/features/products/api/productsApi'
 import { CategoryField } from '@/features/products/categories/CategoryField'
 import { GroupField } from '@/features/products/groups/GroupField'
+import { StartFromProduct } from '@/features/products/components/StartFromProduct'
 import { useShareSettings } from '@/features/share/useShareSettings'
 import { Switch } from '@/components/Switch'
 import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
@@ -711,6 +712,13 @@ export function ProductFormPage() {
     branchPriceValues,
     priceUnitCode,
   ])
+
+  /** "Start blank" after starting from another product: the empty form again. */
+  function startBlank() {
+    filledFromProductId.current = null
+    navigate('/app/products/new', { replace: true })
+    discardDraft()
+  }
 
   function discardDraft() {
     void draft.clear()
@@ -1612,11 +1620,23 @@ export function ProductFormPage() {
             {likeProduct ? (
               <p className="text-sm text-neutral-600">
                 Copied from <strong className="font-medium text-neutral-800">{likeProduct.name}</strong>. Change the name and anything
-                else that differs, like the size or the price. Stock starts at nothing.
+                else that differs, like the size or the price. Stock starts at nothing.{' '}
+                {/* Started here from "Start from another product": undone the same way (§9.10). */}
+                {step === 'basics' && !passed.has('basics') && (
+                  <button type="button" onClick={startBlank} className="font-medium text-primary-700 hover:underline">
+                    Start blank
+                  </button>
+                )}
               </p>
             ) : (
               // What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves.
               <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            )}
+            {/* Small, and gone once they press Next (owner, 2026-12-16). */}
+            {!likeProduct && !loadingLike && step === 'basics' && !passed.has('basics') && (
+              <div className="mt-2 flex flex-col">
+                <StartFromProduct onPick={(productId) => navigate(`/app/products/new?like=${productId}`, { replace: true })} />
+              </div>
             )}
           </div>
         )}
@@ -1844,6 +1864,13 @@ export function ProductFormPage() {
                 canCreate={canManageProducts}
                 onCreated={addGroup}
               />
+              {/* A product has one group: changing it says where it leaves (§9.10). */}
+              {isEdit && product?.groupId != null && groupId !== product.groupId && (
+                <p className="mt-1.5 rounded-md border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-warning-800">
+                  {groupId ? 'Moves it out of' : 'Takes it out of'}{' '}
+                  <b className="font-semibold">{product.groupName ?? 'its group'}</b>. A product is in one group at a time.
+                </p>
+              )}
               </div>
             )}
             {isVendor && <p className="mt-1.5 text-xs text-neutral-500">Only your team sees this. Changing it does not affect your listing.</p>}

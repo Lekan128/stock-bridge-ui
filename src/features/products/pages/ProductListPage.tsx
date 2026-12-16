@@ -2,7 +2,7 @@ import { AddBranchProductsSheet } from '@/features/branches/BranchProductPicker'
 import { WaitingSalesLine } from '@/features/selling/sale/WaitingSalesLine'
 import { useRecordsHere } from '@/features/branches/useRecordsHere'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, MessageSquarePlus, PackagePlus, Share2, Truck, X } from 'lucide-react'
+import { ArrowLeftRight, Layers, MessageSquarePlus, PackagePlus, Share2, Truck, X } from 'lucide-react'
 import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { hasAreas } from '@/features/branches/areas'
 import { myAreas, useWorkArea } from '@/features/branches/workArea'
@@ -14,6 +14,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { SharedLinksSheet } from '@/features/share/SharedLinksSheet'
+import { PutInGroupSheet } from '@/features/products/groups/PutInGroupSheet'
+import { useGroupSettings } from '@/features/products/groups/useProductGroups'
 import { ShareTickedSheet } from '@/features/share/ShareTickedSheet'
 import { useShareSettings } from '@/features/share/useShareSettings'
 import { Button } from '@/components/Button'
@@ -203,6 +205,8 @@ export function ProductListPage() {
   const canShare = share.on && permissions.includes(PERMISSIONS.SHARE_PRODUCTS)
   // Ticked products are shared from the branch being worked at (§9.6), never from "All branches".
   const canSharePicked = canShare && branch?.working != null && !branch.isAll
+  const groupSettings = useGroupSettings(permissions.includes(PERMISSIONS.MANAGE_PRODUCTS))
+  const canGroupTicked = groupSettings.on && permissions.includes(PERMISSIONS.MANAGE_PRODUCTS)
   const canSelect = canImport || canSendSelected || canMove || levelBranch != null || canSharePicked
   const moveSheet = useMoveSheet()
   // Give back or report what arrived (Part 6): for anyone who works in an area of this branch.
@@ -236,6 +240,8 @@ export function ProductListPage() {
   // opens it with ?open=shared-links.
   const [sharedLinksOpen, setSharedLinksOpen] = useState(false)
   const [sharingTicked, setSharingTicked] = useState(false)
+  /** Ticked › Put in a group (§9.10). Groups off means none of it shows (owner, 2026-12-16). */
+  const [groupingTicked, setGroupingTicked] = useState(false)
   const [openLinkId, setOpenLinkId] = useState<string | null>(null)
   useEffect(() => {
     if (searchParams.get('open') !== 'shared-links' || !share.loaded) return
@@ -808,6 +814,7 @@ export function ProductListPage() {
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
                 onShare={canSharePicked ? () => setSharingTicked(true) : undefined}
+                onGroup={canGroupTicked ? () => setGroupingTicked(true) : undefined}
                 onClear={clearTicks}
                 showingTicked={showingTicked}
                 onToggleShowTicked={() => setShowingTicked((on) => !on)}
@@ -885,6 +892,7 @@ export function ProductListPage() {
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
                 onShare={canSharePicked ? () => setSharingTicked(true) : undefined}
+                onGroup={canGroupTicked ? () => setGroupingTicked(true) : undefined}
                 onClear={clearTicks}
                 showingTicked={showingTicked}
                 onToggleShowTicked={() => setShowingTicked((on) => !on)}
@@ -941,6 +949,7 @@ export function ProductListPage() {
         onMoveSelected={canMove ? handleMoveSelected : undefined}
         onSetLevelSelected={levelBranch ? () => setSettingLevel(true) : undefined}
         onShareSelected={canSharePicked ? () => setSharingTicked(true) : undefined}
+        onGroupSelected={canGroupTicked ? () => setGroupingTicked(true) : undefined}
         onDoneSelecting={clearTicks}
         showingSelected={showingTicked}
         onToggleShowSelected={() => setShowingTicked((on) => !on)}
@@ -961,6 +970,18 @@ export function ProductListPage() {
           onClose={() => {
             setSharedLinksOpen(false)
             setOpenLinkId(null)
+          }}
+        />
+      )}
+      {groupingTicked && canGroupTicked && (
+        <PutInGroupSheet
+          productIds={selectedIds}
+          onClose={() => setGroupingTicked(false)}
+          onDone={() => {
+            setGroupingTicked(false)
+            clearTicks()
+            if (onDevice) void syncCatalog()
+            else void refetch()
           }}
         />
       )}
@@ -1012,6 +1033,7 @@ function SelectionBar({
   moveLabel,
   onSetLevel,
   onShare,
+  onGroup,
   onClear,
   showingTicked = false,
   onToggleShowTicked,
@@ -1031,6 +1053,8 @@ function SelectionBar({
   onSetLevel?: () => void
   /** Share them with a customer (GADGET_SELLERS_PLAN.md §9.2). */
   onShare?: () => void
+  /** Put them in a group (§9.10): while Groups is on, for whoever manages products. */
+  onGroup?: () => void
   onClear: () => void
 }) {
   return (
@@ -1071,6 +1095,12 @@ function SelectionBar({
         {onSetLevel && (
           <Button variant="secondary" onClick={onSetLevel}>
             Set low-stock level
+          </Button>
+        )}
+        {onGroup && (
+          <Button variant="secondary" onClick={onGroup}>
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            Put in a group
           </Button>
         )}
         {onShare && (

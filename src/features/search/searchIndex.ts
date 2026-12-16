@@ -59,6 +59,8 @@ export interface ExtraPage extends PageWords {
   opens?: string
   /** Only while Share products is on (GADGET_SELLERS_PLAN.md §9.8). */
   sharingOnly?: boolean
+  /** Only while Groups is on (owner, 2026-12-16): the Settings line still finds the switch when it's off. */
+  groupsOnly?: boolean
   /** Any one of these opens it (the route's own rule). None: everyone in the workspace. */
   anyOf?: Permission[]
   /** Only where the company records sales. */
@@ -98,6 +100,7 @@ export const EXTRA_PAGES: ExtraPage[] = [
     description: 'Rename, move or remove your groups of products',
     words: ['groups', 'variants', 'variations', 'sizes', 'colours', 'options'],
     anyOf: [PERMISSIONS.VIEW_PRODUCTS],
+    groupsOnly: true,
   },
   {
     path: '/app/products',

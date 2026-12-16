@@ -471,6 +471,82 @@ await check('the top box ticks every product in the long list, not only the rows
   await phoneCtx.close()
 })
 
+// ------------------------------------------------------------------------------------------ 15
+await check('start from another product: small, fills the form, Start blank empties it, gone after Next', async () => {
+  await page.goto(`${UI}/app/products/new`)
+  const start = page.getByRole('button', { name: 'Start from another product' })
+  await start.click()
+  await page.getByLabel('Search the product to start from').fill('Spare')
+  await page.getByRole('list', { name: 'Products to start from' }).getByRole('button', { name: /Spare screen/ }).click()
+  await page.getByText('Copied from').waitFor()
+  await page.waitForFunction(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Spare screen'))
+  await page.screenshot({ path: SHOTS + '15-start-from.png' })
+  // Spare screen is kept off the shared catalogue (check 9): its copy starts off too.
+  const onCat = page.getByRole('switch', { name: 'Show on shared catalogue' })
+  assert((await onCat.getAttribute('aria-checked')) === 'false', 'the copy is on the catalogue though its source is not')
+  await page.getByRole('button', { name: 'Start blank' }).click()
+  await start.waitFor()
+  assert(!(await page.getByText('Copied from').isVisible()), 'still copied after Start blank')
+  // Pick again, then Next: the link is gone for good.
+  await start.click()
+  await page.getByLabel('Search the product to start from').fill('Spare')
+  await page.getByRole('list', { name: 'Products to start from' }).getByRole('button', { name: /Spare screen/ }).click()
+  await page.getByText('Copied from').waitFor()
+  const sku = page.getByLabel('SKU', { exact: false }).first()
+  if (await sku.isVisible()) await sku.fill(`GD-START-${owner.unique}`)
+  await page.getByRole('button', { name: /^Next: / }).click()
+  await page.waitForTimeout(300)
+  assert(!(await start.isVisible()), 'Start from another product still shows after Next')
+  assert(!(await page.getByRole('button', { name: 'Start blank' }).isVisible()), 'Start blank still shows after Next')
+})
+
+// ------------------------------------------------------------------------------------------ 16
+await check('put in a group: ticked products, the ones in another group are named first; with Groups off none of it shows', async () => {
+  const spares = (await api('/api/product-groups', { token, method: 'POST', body: { name: 'Spares' } })).json
+  await page.goto(`${UI}/app/products`)
+  await page.getByRole('button', { name: 'Clear', exact: true }).click().catch(() => {})
+  await page.getByRole('checkbox', { name: 'Select Spare screen' }).check()
+  await page.getByRole('checkbox', { name: 'Select Phone 13 128GB Black' }).check()
+  await page.getByRole('button', { name: 'Put in a group' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Put 2 products in a group' })
+  await sheet.locator('#groupId').click()
+  await page.getByRole('option', { name: /^Spares/ }).click()
+  await sheet.locator('[data-moving]').getByText('Phone 13 128GB Black').waitFor()
+  await sheet.locator('[data-moving]').getByText('It’ll move to Spares').waitFor()
+  await page.screenshot({ path: SHOTS + '16-put-in-group.png' })
+  await sheet.getByRole('button', { name: 'Put in Spares' }).click()
+  await page.getByText('2 products put in Spares.').waitFor()
+  assert((await api(`/api/products/${hidden.id}`, { token })).json.groupId === spares.id, 'Spare screen not in Spares')
+  assert((await api(`/api/products/${phone.id}`, { token })).json.groupId === spares.id, 'the phone did not move')
+
+  // The product form says where it leaves.
+  await page.goto(`${UI}/app/products/${phone.id}/edit`)
+  await page.locator('#groupId').click()
+  await page.getByRole('option', { name: /^Phone 13/ }).click()
+  await page.getByText('Moves it out of').waitFor()
+
+  // Groups off: no Put in a group, no Group field, no tools on the Groups page, no Groups page in Search.
+  await api('/api/product-groups/settings', { token, method: 'PUT', body: { on: false } })
+  await page.goto(`${UI}/app/products`)
+  await page.getByRole('checkbox', { name: 'Select Spare screen' }).check()
+  await page.getByText('1 product selected').waitFor()
+  assert(!(await page.getByRole('button', { name: 'Put in a group' }).isVisible()), 'Put in a group shows while Groups is off')
+  await page.getByRole('button', { name: 'Clear', exact: true }).first().click()
+  await page.goto(`${UI}/app/products/${phone.id}/edit`)
+  await page.getByLabel('Name', { exact: false }).first().waitFor()
+  assert((await page.locator('#groupId').count()) === 0, 'Group field shows while off')
+  await page.goto(`${UI}/app/products/groups`)
+  await page.getByText('Groups is off').waitFor()
+  assert((await page.getByLabel('Add a group').count()) === 0, 'Add a group shows while off')
+  assert(!(await page.getByText('Spares').isVisible()), 'groups listed while off')
+  await page.goto(`${UI}/app/search?q=variants`)
+  await page.waitForTimeout(800)
+  assert((await page.locator('a[href="/app/products/groups"]').count()) === 0, 'Search offers the Groups page while off')
+  // Back on: the products are together again.
+  await api('/api/product-groups/settings', { token, method: 'PUT', body: { on: true } })
+  assert((await api(`/api/products/${hidden.id}`, { token })).json.groupId === spares.id, 'lost its group while off')
+})
+
 await browser.close()
 const failed = results.filter((r) => r[0] === 'FAIL')
 console.log(`\n${results.length - failed.length}/${results.length} passed`)

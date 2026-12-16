@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ArrowLeftRight, ChevronDown, Gauge, MessageSquarePlus, PackagePlus, Share2, Truck } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Gauge, Layers, MessageSquarePlus, PackagePlus, Share2, Truck } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { OverflowMenu, type OverflowMenuItem } from '@/components/OverflowMenu'
 import { InventoryActions, type InventoryBarProps } from '@/features/products/components/InventoryBar'
@@ -19,6 +19,8 @@ export interface InventoryActionBarProps extends InventoryBarProps {
   onSetLevelSelected?: () => void
   /** Share the ticked products with a customer (GADGET_SELLERS_PLAN.md §9.2): with Share products on. */
   onShareSelected?: () => void
+  /** Put the ticked products in a group (§9.10): only while Groups is on. */
+  onGroupSelected?: () => void
   /** Clear: unticks everything and leaves selecting (was "Done"; the laptop's word, GADGET_SELLERS_PLAN.md §9.7). */
   onDoneSelecting: () => void
   /** "3 selected": show only the ticked products (and back), so ticks a search hides can be seen. */
@@ -45,6 +47,7 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
     moveLabel,
     onSetLevelSelected,
     onShareSelected,
+    onGroupSelected,
     onDoneSelecting,
     showingSelected = false,
     onToggleShowSelected,
@@ -54,6 +57,9 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
   // "⋯" (owner, 2026-12-15), so the bar fits a phone however many there are.
   const sendInWords = !canStockInSelected && !!canSendSelected && !!onSendSelected
   const more: OverflowMenuItem[] = [
+    ...(onGroupSelected
+      ? [{ label: 'Put in a group', icon: <Layers className="h-4 w-4 text-neutral-500" aria-hidden="true" />, onSelect: onGroupSelected, disabled: selectedCount === 0 }]
+      : []),
     ...(canSendSelected && onSendSelected && !sendInWords
       ? [{ label: 'Send to another branch', icon: <Truck className="h-4 w-4 text-neutral-500" aria-hidden="true" />, onSelect: onSendSelected, disabled: selectedCount === 0 }]
       : []),
