@@ -17,7 +17,7 @@ import {
   type ProductBranchesValue,
 } from '@/features/products/components/ProductBranchesField'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Banknote, Bell, ChefHat, ClipboardCheck, Lock, Ruler, Tag, Truck } from 'lucide-react'
+import { ArrowLeft, Banknote, Bell, ChefHat, ClipboardCheck, Lock, Ruler, Tag, Truck, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
@@ -43,6 +43,7 @@ import { GroupField } from '@/features/products/groups/GroupField'
 import { StartFromProduct } from '@/features/products/components/StartFromProduct'
 import { useShareSettings } from '@/features/share/useShareSettings'
 import { Switch } from '@/components/Switch'
+import { productGroupsApi } from '@/features/products/groups/api'
 import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import type { CompanyCategory } from '@/features/products/categories/types'
 import { useCompanyCategories } from '@/features/products/categories/useCompanyCategories'
@@ -286,6 +287,9 @@ interface ProductDraft {
   priceUnit?: string | null
 }
 
+/** ✕ on the Groups tip when copying a product (§9.11): gone for good on this device. */
+const GROUPS_HINT_KEY = 'pp.productForm.groupsHintGone'
+
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = !!id
@@ -415,7 +419,23 @@ export function ProductFormPage() {
     upsert: addCategory,
   } = useCompanyCategories(canViewCategories)
   // Groups (V119): only where the company has them on (Settings › Stock); off for everyone until then.
-  const { on: groupsOn } = useGroupSettings(canViewCategories)
+  const { on: groupsOn, loaded: groupsLoaded, setData: setGroupSettings } = useGroupSettings(canViewCategories)
+  // Groups off: a hint when a product is made from another, the moment groups make sense (§9.11). Only for whoever
+  // may switch it on; ✕ hides it for good on this device.
+  const canTurnOnGroups = tenantPermissions.includes(PERMISSIONS.MANAGE_COMPANY_PROFILE)
+  const [groupsHintGone, setGroupsHintGone] = useState(() => localStorage.getItem(GROUPS_HINT_KEY) === '1')
+  const [turningOnGroups, setTurningOnGroups] = useState(false)
+  async function turnOnGroups() {
+    setTurningOnGroups(true)
+    try {
+      setGroupSettings(await productGroupsApi.setOn(true))
+      showToast('Groups is on. Pick or add one under Category.', 'success')
+    } catch (err) {
+      showToast(isAppError(err) ? err.message : 'Couldn’t switch Groups on. Try again.', 'error')
+    } finally {
+      setTurningOnGroups(false)
+    }
+  }
   const { groups, loading: loadingGroups, upsert: addGroup } = useProductGroups(groupsOn && canViewCategories)
   const [groupId, setGroupId] = useState('')
   // "Show on shared catalogue" (V120, GADGET_SELLERS_PLAN.md §9.6): only while Share products is on.
@@ -1631,6 +1651,33 @@ export function ProductFormPage() {
             ) : (
               // What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves.
               <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            )}
+            {likeProduct && groupsLoaded && !groupsOn && canTurnOnGroups && !groupsHintGone && step === 'basics' && (
+              <div className="mt-3 flex items-start gap-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2.5 text-sm text-primary-900" data-groups-hint>
+                <p className="flex-1">
+                  Making the same item in another size or colour? <strong className="font-semibold">Groups</strong> keeps them together,
+                  and shared links show them as one.{' '}
+                  <button
+                    type="button"
+                    onClick={() => void turnOnGroups()}
+                    disabled={turningOnGroups}
+                    className="font-semibold text-primary-700 hover:underline disabled:opacity-60"
+                  >
+                    {turningOnGroups ? 'Turning on…' : 'Turn on'}
+                  </button>
+                </p>
+                <button
+                  type="button"
+                  aria-label="Hide this tip"
+                  onClick={() => {
+                    localStorage.setItem(GROUPS_HINT_KEY, '1')
+                    setGroupsHintGone(true)
+                  }}
+                  className="-m-1 rounded p-1 text-neutral-500 hover:bg-primary-100"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             )}
             {/* Small, and gone once they press Next (owner, 2026-12-16). */}
             {!likeProduct && !loadingLike && step === 'basics' && !passed.has('basics') && (
