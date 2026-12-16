@@ -30,6 +30,8 @@ export const PERMISSION_CATEGORIES: { label: string; codes: string[] }[] = [
       // Split out of MANAGE_PRODUCTS (V52): one price serves every branch (UX §5.14).
       PERMISSIONS.CHANGE_SELLING_PRICES,
       PERMISSIONS.PRODUCT_SKU_OVERRIDE,
+      // V120: share the catalogue and picked products with customers (GADGET_SELLERS_PLAN.md §9.8).
+      PERMISSIONS.SHARE_PRODUCTS,
     ],
   },
   {

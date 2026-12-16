@@ -1,3 +1,5 @@
+import { useGroupSettings } from '@/features/products/groups/useProductGroups'
+import { useShareSettings } from '@/features/share/useShareSettings'
 import { keepPreviousData, useQueries } from '@tanstack/react-query'
 import { ChevronRight, FileText, LayoutGrid, Package, Plus, Search, Settings, Truck, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -58,6 +60,9 @@ export function SearchPage() {
   const { options: units } = useUnitOfMeasureOptions()
   const { data: selling } = useSellingSettings()
 
+  // Share products' pages show only while it's on (§9.8).
+  const { on: sharingOn } = useShareSettings()
+  const { on: groupsOn } = useGroupSettings()
   const finders = RECORD_FINDERS.filter((finder) => finder.canUse(access))
   const results = useQueries({
     queries: finders.map((finder) => ({
@@ -86,7 +91,9 @@ export function SearchPage() {
         (!page.anyOf || page.anyOf.some((code) => access.permissions.includes(code))) &&
         (!page.recordsSalesOnly || access.recordsSales) &&
         (!page.multiBranchOnly || access.isMultiBranch) &&
-        (!page.notForVendors || !access.isVendor),
+        (!page.notForVendors || !access.isVendor) &&
+        (!('sharingOnly' in page) || !page.sharingOnly || sharingOn) &&
+        (!('groupsOnly' in page) || !page.groupsOnly || groupsOn),
     )
     return [...menu, ...extra]
       .map((page) => ({ page, score: matchScore(query, page.label, page.words) }))
@@ -94,7 +101,7 @@ export function SearchPage() {
       .sort((a, b) => b.score - a.score)
       .slice(0, SHOWN_LOCAL)
       .map(({ page }) => page)
-  }, [query, access])
+  }, [query, access, sharingOn, groupsOn])
 
   const settings = useMemo(() => {
     if (!query) return []
@@ -198,8 +205,8 @@ export function SearchPage() {
         <ResultGroup title="Pages">
           {pages.map((page) => (
             <HitRow
-              key={page.path}
-              hit={{ id: page.path, title: page.label, detail: page.description, to: page.path }}
+              key={page.path + page.label}
+              hit={{ id: page.path + page.label, title: page.label, detail: page.description, to: page.path + ('opens' in page && page.opens ? page.opens : '') }}
               icon={<LayoutGrid className="h-5 w-5" aria-hidden="true" />}
               query={query}
             />

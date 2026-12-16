@@ -9,7 +9,7 @@ import { useWorkArea } from '@/features/branches/workArea'
 import { OtherBranchesList } from '@/features/branches/OtherBranchesList'
 import { AreaBreakdown } from '@/features/branches/AreaBreakdown'
 import { hasAreas } from '@/features/branches/areas'
-import { Archive, ArchiveRestore, ArrowLeft, ArrowLeftRight, FileText, MessageSquarePlus, Minus, Pencil, Plus, ShoppingBag, Truck } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, ArrowLeftRight, CopyPlus, FileText, MessageSquarePlus, Minus, Pencil, Plus, ShoppingBag, Truck } from 'lucide-react'
 import { formatNumber, pluraliseUnitNoun } from '@/features/products/unitCopy'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth'
@@ -480,6 +480,12 @@ export function ProductDetailPage() {
           label: 'Edit product',
           icon: <Pencil className="h-4 w-4 text-neutral-500" aria-hidden="true" />,
           onSelect: () => navigate(`/app/products/${product.id}/edit`),
+        },
+        {
+          // GADGET_SELLERS_PLAN.md §5: the same product in another size or colour, everything copied but SKU and stock.
+          label: 'Add another like this',
+          icon: <CopyPlus className="h-4 w-4 text-neutral-500" aria-hidden="true" />,
+          onSelect: () => navigate(`/app/products/new?like=${product.id}`),
         },
         product.active
           ? {

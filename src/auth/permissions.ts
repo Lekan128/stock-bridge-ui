@@ -57,6 +57,8 @@ export const PERMISSIONS = {
   CHANGE_SELLING_PRICES: 'CHANGE_SELLING_PRICES',
   /** V53: send stock to another branch. Given to every role holding STOCK_OUT; can be taken away. */
   SEND_STOCK: 'SEND_STOCK',
+  /** V120 (GADGET_SELLERS_PLAN.md §9.8): send the catalogue link and links to picked products. Given to every role with MANAGE_PRODUCTS. */
+  SHARE_PRODUCTS: 'SHARE_PRODUCTS',
   /**
    * V89 (selling till Step 3): cancel any sale at any time, and approve or decline a cashier's request to.
    * Given to every role holding MANAGE_INVENTORY. Without it, a cashier cancels only their own sale in its

@@ -27,7 +27,9 @@ import { FormError } from '@/components/FormError'
 import { RequiredTag, TextField } from '@/components/TextField'
 import { FormSteps, type FormStep } from '@/features/products/components/FormSteps'
 import {
+  LOOSE,
   ProductSuppliersField,
+  SAME_PACK,
   supplierLinks,
   type SupplierDraft,
 } from '@/features/products/components/ProductSuppliersField'
@@ -37,6 +39,11 @@ import { queryKeys } from '@/data/queryKeys'
 import { useToast } from '@/components/useToast'
 import { productsApi } from '@/features/products/api/productsApi'
 import { CategoryField } from '@/features/products/categories/CategoryField'
+import { GroupField } from '@/features/products/groups/GroupField'
+import { StartFromProduct } from '@/features/products/components/StartFromProduct'
+import { useShareSettings } from '@/features/share/useShareSettings'
+import { Switch } from '@/components/Switch'
+import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import type { CompanyCategory } from '@/features/products/categories/types'
 import { useCompanyCategories } from '@/features/products/categories/useCompanyCategories'
 import { ImageUploadField } from '@/features/products/components/ImageUploadField'
@@ -77,6 +84,8 @@ import {
   convertsCleanly,
   defaultUnitOption,
   fromBaseQuantity,
+  packAmountPart,
+  parsePackAmount,
   parsePackContents,
   productsOwnUnits,
   resolveUnitSymbol,
@@ -353,6 +362,11 @@ export function ProductFormPage() {
   const { product, loading: loadingProduct, error: productError, refetch: refetchProduct } = useProduct(id, {
     requireFresh: true,
   })
+  // "Add another like this" (GADGET_SELLERS_PLAN.md §5): /app/products/new?like=<id> starts from that product,
+  // everything copied but its SKU and stock, so only the name (the size, the colour) and the price need changing.
+  const likeId = !isEdit ? (new URLSearchParams(location.search).get('like') ?? undefined) : undefined
+  const { product: likeProduct, loading: loadingLike } = useProduct(likeId, { requireFresh: true })
+  const source = product ?? likeProduct
   useEffect(() => {
     if (!isEdit || !id || product?.madeHere !== true || madeWithLoaded) return
     let live = true
@@ -400,6 +414,13 @@ export function ProductFormPage() {
     error: categoriesError,
     upsert: addCategory,
   } = useCompanyCategories(canViewCategories)
+  // Groups (V119): only where the company has them on (Settings › Stock); off for everyone until then.
+  const { on: groupsOn } = useGroupSettings(canViewCategories)
+  const { groups, loading: loadingGroups, upsert: addGroup } = useProductGroups(groupsOn && canViewCategories)
+  const [groupId, setGroupId] = useState('')
+  // "Show on shared catalogue" (V120, GADGET_SELLERS_PLAN.md §9.6): only while Share products is on.
+  const { on: sharingOn } = useShareSettings(canManageProducts)
+  const [onCatalogue, setOnCatalogue] = useState(true)
   // `options` (the whole fetched list) as well as the two role-filtered slices: §9.1's quantity
   // fields are counted in the product's PACK, and building that pack as a `UnitOption` needs to
   // resolve a PACKAGING-role code against the same list the stock unit is resolved against.
@@ -490,9 +511,11 @@ export function ProductFormPage() {
   const filledFromProductId = useRef<string | null>(null)
 
   useEffect(() => {
+    const product = source
     if (!product) return
     if (filledFromProductId.current === product.id) return
     filledFromProductId.current = product.id
+    const copying = !isEdit
 
     // §9.1: `low_stock_alert_at` counts packs whenever the row declares one. Storage did not
     // change — the server still holds it in stock units — so an edit divides on the way in and
@@ -507,19 +530,19 @@ export function ProductFormPage() {
     // seeded here from the same product the form is reset from. `packContentsText` renders the
     // stored pair back into the one string the user typed — "50 kg" — never the "12 x 750" form,
     // because only the product of those factors is stored.
-    const seededUnit = product.unitOfMeasure ? resolveUnitSymbol(product.unitOfMeasure, baseOptions) : null
-    setContainsText(
-      seededUnit == null
-        ? ''
-        : product.packagingSize == null
-          ? seededUnit
-          : `${product.packagingSize} ${seededUnit}`,
-    )
+    // Just the amount: the unit is the Stock unit picker's, shown at the end of the box (owner, 2026-12-16).
+    setContainsText(product.packagingUnit && product.packagingSize != null ? String(product.packagingSize) : '')
     setRoughCost(product.estimatedCost != null ? String(product.estimatedCost) : '')
     setProductBranches({ all: product.forAllBranches !== false, ids: product.forBranchIds ?? [] })
+    setGroupId(product.groupId ?? '')
+    setOnCatalogue(product.onCatalogue !== false)
+    if (copying) {
+      setBranchesTouched(true)
+      setMadeHereChoice(product.madeHere === true)
+    }
     reset({
       name: product.name,
-      sku: product.sku,
+      sku: copying ? '' : product.sku,
       description: product.description ?? '',
       brand: product.brand ?? '',
       unitOfMeasure: product.unitOfMeasure ?? '',
@@ -552,7 +575,7 @@ export function ProductFormPage() {
           : String(price.unitPrice)
     }
     setBranchPriceValues(own)
-  }, [product, reset, unitOfMeasureOptions, baseOptions, requiresSellingPrice])
+  }, [source, isEdit, reset, unitOfMeasureOptions, baseOptions, requiresSellingPrice])
 
   /**
    * Live values for the pack group's self-explaining copy. Read through `watch` rather than
@@ -582,6 +605,8 @@ export function ProductFormPage() {
     ? (packagingOptions.find((option) => option.code === watchedPackCode)?.label ?? watchedPackCode)
     : null
   const unitsPerPackNumber = watchedUnitsPerPack ? Number(watchedUnitsPerPack) : null
+  /** "bag", for "One bag contains". */
+  const packNoun = packLabel ? (/^[A-Z][a-z]/.test(packLabel) ? packLabel.charAt(0).toLowerCase() + packLabel.slice(1) : packLabel) : null
   const packHint = unitsPerPackHint(unitsPerPackNumber, stockUnitLabel, packLabel)
   // PACK_ENTRY_REDESIGN.md §6.3 — reads the LIVE stock unit, so the echo re-states itself the
   // moment the picker changes: the point is to be true of the product being edited right now,
@@ -605,7 +630,8 @@ export function ProductFormPage() {
    * picked from the device cannot be stored with the draft — and the restore note says so.
    */
   const online = useOnlineStatus()
-  const draft = useDraft<ProductDraft>('product:new', !isEdit)
+  // Not while copying a product: the copy is the starting point, and a draft offered over it would confuse.
+  const draft = useDraft<ProductDraft>('product:new', !isEdit && !likeId)
   const [restoredDraft, setRestoredDraft] = useState(false)
   /** A draft for a different product than the name just typed into search: offered, not applied. */
   const [offeredDraft, setOfferedDraft] = useState<ProductDraft | null>(null)
@@ -687,6 +713,13 @@ export function ProductFormPage() {
     priceUnitCode,
   ])
 
+  /** "Start blank" after starting from another product: the empty form again. */
+  function startBlank() {
+    filledFromProductId.current = null
+    navigate('/app/products/new', { replace: true })
+    discardDraft()
+  }
+
   function discardDraft() {
     void draft.clear()
     typedSomething.current = false
@@ -706,7 +739,13 @@ export function ProductFormPage() {
   }
 
   const [containsError, setContainsError] = useState<string | null>(null)
+  const packRegister = register('packagingUnit')
 
+  /**
+   * Contains, with a pack chosen. The unit is the Stock unit picked above (owner, 2026-12-16: choosing Piece and then
+   * typing "piece" again was easy to forget, even in a demo), so "50" or "12 x 750" is enough. A unit typed anyway
+   * ("50 kg", "12 x 750 ml", as the spreadsheet takes it) still works and sets the picker, unless stock has moved.
+   */
   const onContainsChange = (next: string) => {
     typedSomething.current = true
     setContainsText(next)
@@ -715,17 +754,40 @@ export function ProductFormPage() {
       setValue('packagingSize', '', { shouldDirty: true })
       return
     }
+    const amount = parsePackAmount(next)
+    if (amount != null) {
+      if (!watchedStockUnitCode) {
+        setContainsError('Choose the stock unit above first.')
+        return
+      }
+      setContainsError(null)
+      setValue('packagingSize', String(amount), { shouldDirty: true })
+      return
+    }
     const parsed = parsePackContents(next, baseOptions)
-    if (!parsed) {
-      setContainsError('Write what is inside one of them with its unit — “50 kg”, or “12 x 750 ml”.')
+    if (!parsed || parsed.packSize == null) {
+      setContainsError(containsHelp)
+      return
+    }
+    if (stockUnitLocked && parsed.unitCode !== watchedStockUnitCode) {
+      setContainsError(`This product is counted in ${stockUnitLabel ?? 'its stock unit'}. Type the amount in ${stockUnitLabel ?? 'that unit'}.`)
       return
     }
     setContainsError(null)
     if (!stockUnitLocked) setValue('unitOfMeasure', parsed.unitCode, { shouldDirty: true })
-    setValue('packagingSize', parsed.packSize == null ? '' : String(parsed.packSize), {
-      shouldDirty: true,
-    })
+    setValue('packagingSize', String(parsed.packSize), { shouldDirty: true })
   }
+
+  /** Once the unit typed has gone to the picker, the box keeps just the amount, so it never reads "50 kg kg". */
+  const onContainsBlur = () => {
+    if (containsError || parsePackAmount(containsText) != null) return
+    const amount = packAmountPart(containsText)
+    if (amount) setContainsText(amount)
+  }
+
+  const containsHelp = `How much is in one ${packNoun ?? 'pack'}, like “50”. Smaller ones inside? “12 x 4” means 12 of 4${
+    stockUnitLabel ? ` ${stockUnitLabel}` : ''
+  } each.`
 
   /**
    * The unit every quantity on this form is counted in — `UNIT_UX_CONTRACT.md` §9.1.
@@ -1038,6 +1100,13 @@ export function ProductFormPage() {
       // request rather than becoming a new field on it.
       const lowStockThreshold = toStockUnits(values.lowStockThreshold)
       const links = madeHere ? { links: [] } : supplierLinks(supplierDrafts, livePackOption)
+      // The copied product's photo, unless another was picked or it was taken off.
+      const copiedPhoto = likeId && !imageFile && !removeImage && likeProduct?.imageUrl ? { photoFromProductId: likeId } : {}
+      // Its group: set on a new one; on an edit, changed or taken out, and left alone while Groups is off.
+      const groupFields = {
+        ...(!groupsOn ? {} : groupId ? { groupId } : isEdit && product?.groupId != null ? { clearGroup: true } : {}),
+        ...(sharingOn ? { onCatalogue } : {}),
+      }
       if ('problem' in links) {
         setSectionProblem({ step: 'suppliers', message: links.problem })
         setStep('suppliers')
@@ -1050,6 +1119,7 @@ export function ProductFormPage() {
               id,
               {
                 ...toProductUpdatePayload(values, product?.categoryId),
+                ...groupFields,
                 ...companyPriceFields(values),
                 ...branchPriceFields(),
                 ...(pricesByBranch ? { unitPrice: undefined } : {}),
@@ -1086,6 +1156,8 @@ export function ProductFormPage() {
                   madeHere: true,
                   ...(roughCost.trim() !== '' && Number.isFinite(Number(roughCost)) ? { estimatedCost: Number(roughCost) } : {}),
                   ...branchFields,
+                  ...copiedPhoto,
+                  ...groupFields,
                 },
                 imageFile,
               )
@@ -1103,6 +1175,8 @@ export function ProductFormPage() {
                 ...(openingQuantity != null && openingQuantity > 0
                   ? { openingStock: { quantity: openingQuantity, companyVendorId: values.initialVendorId || undefined } }
                   : {}),
+                ...copiedPhoto,
+                ...groupFields,
               },
               imageFile,
             )
@@ -1298,6 +1372,32 @@ export function ProductFormPage() {
   // The suppliers it already has, on an edit.
   const { data: linkedSuppliers } = useProductVendors(isEdit && canViewVendors ? id : undefined)
 
+  // Copying a product: its suppliers become cards, each with its pack and last price, once.
+  // The hook answers an empty list while it loads: only a loaded answer is copied.
+  const { data: likeSuppliers, loading: loadingLikeSuppliers } = useProductVendors(likeId && canViewVendors ? likeId : undefined)
+  const copiedSuppliers = useRef(false)
+  useEffect(() => {
+    if (copiedSuppliers.current || !likeProduct || !likeSuppliers || loadingLikeSuppliers) return
+    copiedSuppliers.current = true
+    setSupplierDrafts(
+      likeSuppliers
+        .filter((supplier) => supplier.companyVendorActive)
+        .map((supplier) => {
+          const unit = supplier.defaultPackagingUnit
+          const size = supplier.defaultPackagingSize
+          const samePack = unit != null && unit === likeProduct.packagingUnit && size === likeProduct.packagingSize
+          const factor = unit != null && size != null ? size : 1
+          return {
+            key: `s-${supplier.id}`,
+            companyVendorId: supplier.companyVendorId,
+            pack: samePack ? SAME_PACK : unit != null && size != null ? unit : LOOSE,
+            size: !samePack && unit != null && size != null ? String(size) : '',
+            price: supplier.lastCostPrice != null ? String(Math.round(supplier.lastCostPrice * factor * 100) / 100) : '',
+          }
+        }),
+    )
+  }, [likeProduct, likeSuppliers, loadingLikeSuppliers])
+
   /** The fields a step's Next checks. */
   function fieldsOf(stepId: StepId): (keyof ProductFormValues)[] {
     return (Object.keys(FIELD_STEP) as (keyof ProductFormValues)[]).filter((field) => FIELD_STEP[field] === stepId)
@@ -1381,6 +1481,7 @@ export function ProductFormPage() {
       text: [
         reviewValues.name?.trim() || 'No name yet',
         categoryOptions.find((category) => category.id === reviewValues.categoryId)?.name,
+        groupsOn && groupId ? groups.find((group) => group.id === groupId)?.name : null,
         isMultiBranch ? `for ${productBranchesText(productBranches, nameOf)}` : null,
       ]
         .filter(Boolean)
@@ -1466,7 +1567,7 @@ export function ProductFormPage() {
   ]
 
 
-  if (isEdit && loadingProduct) {
+  if ((isEdit && loadingProduct) || (likeId && loadingLike)) {
     return <ProductFormSkeleton />
   }
 
@@ -1515,9 +1616,28 @@ export function ProductFormPage() {
           </div>
         ) : (
           <div>
-            <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Add product</h1>
-            {/* What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves. */}
-            <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">{likeProduct ? 'Add another like this' : 'Add product'}</h1>
+            {likeProduct ? (
+              <p className="text-sm text-neutral-600">
+                Copied from <strong className="font-medium text-neutral-800">{likeProduct.name}</strong>. Change the name and anything
+                else that differs, like the size or the price. Stock starts at nothing.{' '}
+                {/* Started here from "Start from another product": undone the same way (§9.10). */}
+                {step === 'basics' && !passed.has('basics') && (
+                  <button type="button" onClick={startBlank} className="font-medium text-primary-700 hover:underline">
+                    Start blank
+                  </button>
+                )}
+              </p>
+            ) : (
+              // What must be filled, said once (owner, 2026-11-10); the fields say "Required" themselves.
+              <p className="text-sm text-neutral-600">Only what says Required has to be filled. The rest can wait.</p>
+            )}
+            {/* Small, and gone once they press Next (owner, 2026-12-16). */}
+            {!likeProduct && !loadingLike && step === 'basics' && !passed.has('basics') && (
+              <div className="mt-2 flex flex-col">
+                <StartFromProduct onPick={(productId) => navigate(`/app/products/new?like=${productId}`, { replace: true })} />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1626,7 +1746,7 @@ export function ProductFormPage() {
           <ImageUploadField
             compact
             file={imageFile}
-            existingImageUrl={product?.imageUrl}
+            existingImageUrl={source?.imageUrl}
             removed={removeImage}
             onFileSelect={handleImageFileSelect}
             onRemove={() => setRemoveImage(true)}
@@ -1734,6 +1854,25 @@ export function ProductFormPage() {
         {categoryField && (
           <div>
             {categoryField}
+            {groupsOn && canViewCategories && (
+              <div className="mt-4">
+              <GroupField
+                value={groupId}
+                onChange={setGroupId}
+                groups={groups}
+                loading={loadingGroups}
+                canCreate={canManageProducts}
+                onCreated={addGroup}
+              />
+              {/* A product has one group: changing it says where it leaves (§9.10). */}
+              {isEdit && product?.groupId != null && groupId !== product.groupId && (
+                <p className="mt-1.5 rounded-md border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-warning-800">
+                  {groupId ? 'Moves it out of' : 'Takes it out of'}{' '}
+                  <b className="font-semibold">{product.groupName ?? 'its group'}</b>. A product is in one group at a time.
+                </p>
+              )}
+              </div>
+            )}
             {isVendor && <p className="mt-1.5 text-xs text-neutral-500">Only your team sees this. Changing it does not affect your listing.</p>}
           </div>
         )}
@@ -1745,6 +1884,19 @@ export function ProductFormPage() {
             if (sectionProblem?.step === 'basics') setSectionProblem(null)
           }}
         />
+        {sharingOn && canManageProducts && (
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id="on-catalogue-label" className="text-sm font-medium text-neutral-900">
+                Show on shared catalogue
+              </p>
+              <p className="text-sm text-neutral-600">
+                Off keeps it off the link customers open. You can still pick it to share on purpose.
+              </p>
+            </div>
+            <Switch checked={onCatalogue} onChange={setOnCatalogue} label="Show on shared catalogue" labelledBy="on-catalogue-label" />
+          </div>
+        )}
         </FormSection>
 
         {/* ------------------------------------------------- How you count and pack this product */}
@@ -1896,7 +2048,16 @@ export function ProductFormPage() {
                 <select
                   id="packagingUnit"
                   className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
-                  {...register('packagingUnit')}
+                  {...packRegister}
+                  onChange={(event) => {
+                    void packRegister.onChange(event)
+                    // Sold loose: nothing to contain, so no amount is kept for a pack that isn't there.
+                    if (!event.target.value) {
+                      setContainsText('')
+                      setContainsError(null)
+                      setValue('packagingSize', '', { shouldDirty: true })
+                    }
+                  }}
                 >
                   <option value="">None — sold loose</option>
                   {packagingOptions.map((option) => (
@@ -1921,20 +2082,22 @@ export function ProductFormPage() {
                   This input is the single source of truth. It writes `unitOfMeasure` and
                   `packagingSize` through setValue, and the picker above is the read-back — so the
                   two can never disagree, which is what a second editable control would risk. */}
-              <TextField
-                id="product-contains"
-                label={UNIT_COPY.CONTAINS}
-                placeholder="50 kg"
-                hint={
-                  containsError ??
-                  (echoLines.length > 0
-                    ? echoLines[0]
-                    : 'What is inside one of them, with the unit — “50 kg”, or “12 x 750 ml”.')
-                }
-                error={containsError ?? errors.packagingSize?.message}
-                value={containsText}
-                onChange={(event) => onContainsChange(event.target.value)}
-              />
+              {/* Only with a pack: sold loose, there is nothing to contain, and the summary below already says what
+                  stock is counted in. The unit is the Stock unit's, shown at the end of the box. */}
+              {watchedPackCode ? (
+                <TextField
+                  id="product-contains"
+                  label={packNoun ? `One ${packNoun} contains` : UNIT_COPY.CONTAINS}
+                  placeholder="50"
+                  inputMode="decimal"
+                  suffix={stockUnitLabel ?? undefined}
+                  hint={containsHelp}
+                  error={containsError ?? errors.packagingSize?.message}
+                  value={containsText}
+                  onChange={(event) => onContainsChange(event.target.value)}
+                  onBlur={onContainsBlur}
+                />
+              ) : null}
             </div>
 
             {/* The one-line live summary — plan §6.1. This sentence is the entire mental model,

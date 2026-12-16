@@ -166,7 +166,7 @@ function LowList({
           <ProductCard key={product.id} product={product} incoming={incomingFor(product).quantity} />
         ))}
       </div>
-      <div className="hidden overflow-hidden rounded-lg border border-neutral-200 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-neutral-200 bg-white md:block">
         <ProductTable products={products} sort={sort} onSortChange={onSortChange} incomingFor={incomingFor} />
       </div>
     </>
