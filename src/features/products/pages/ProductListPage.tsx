@@ -2,7 +2,7 @@ import { AddBranchProductsSheet } from '@/features/branches/BranchProductPicker'
 import { WaitingSalesLine } from '@/features/selling/sale/WaitingSalesLine'
 import { useRecordsHere } from '@/features/branches/useRecordsHere'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, MessageSquarePlus, PackagePlus, Truck, X } from 'lucide-react'
+import { ArrowLeftRight, MessageSquarePlus, PackagePlus, Share2, Truck, X } from 'lucide-react'
 import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { hasAreas } from '@/features/branches/areas'
 import { myAreas, useWorkArea } from '@/features/branches/workArea'
@@ -14,6 +14,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { SharedLinksSheet } from '@/features/share/SharedLinksSheet'
+import { ShareTickedSheet } from '@/features/share/ShareTickedSheet'
 import { useShareSettings } from '@/features/share/useShareSettings'
 import { Button } from '@/components/Button'
 import { ErrorState } from '@/components/ErrorState'
@@ -161,7 +162,11 @@ export function ProductListPage() {
     !branch.isAll &&
     hasAreas(branch.working) &&
     branch.recordable.some((entry) => entry.id === branch.working?.id)
-  const canSelect = canImport || canSendSelected || canMove || levelBranch != null
+  const share = useShareSettings()
+  const canShare = share.on && permissions.includes(PERMISSIONS.SHARE_PRODUCTS)
+  // Ticked products are shared from the branch being worked at (§9.6), never from "All branches".
+  const canSharePicked = canShare && branch?.working != null && !branch.isAll
+  const canSelect = canImport || canSendSelected || canMove || levelBranch != null || canSharePicked
   const moveSheet = useMoveSheet()
   // Give back or report what arrived (Part 6): for anyone who works in an area of this branch.
   const givesHere =
@@ -192,14 +197,18 @@ export function ProductListPage() {
   const [addProductOpen, setAddProductOpen] = useState(false)
   // Share products (GADGET_SELLERS_PLAN.md §9): ⋯ › Shared links, with the switch on and SHARE_PRODUCTS. Search
   // opens it with ?open=shared-links.
-  const share = useShareSettings()
-  const canShare = share.on && permissions.includes(PERMISSIONS.SHARE_PRODUCTS)
   const [sharedLinksOpen, setSharedLinksOpen] = useState(false)
+  const [sharingTicked, setSharingTicked] = useState(false)
+  const [openLinkId, setOpenLinkId] = useState<string | null>(null)
   useEffect(() => {
     if (searchParams.get('open') !== 'shared-links' || !share.loaded) return
-    if (canShare) setSharedLinksOpen(true)
+    if (canShare) {
+      setOpenLinkId(searchParams.get('link'))
+      setSharedLinksOpen(true)
+    }
     const next = new URLSearchParams(searchParams)
     next.delete('open')
+    next.delete('link')
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams, share.loaded, canShare])
   /** Phone selection (long press) is a mode; the desktop table's checkboxes are always there. */
@@ -723,6 +732,7 @@ export function ProductListPage() {
                 onMove={canMove ? handleMoveSelected : undefined}
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
+                onShare={canSharePicked ? () => setSharingTicked(true) : undefined}
                 onClear={clearTicks}
                 showingTicked={showingTicked}
                 onToggleShowTicked={() => setShowingTicked((on) => !on)}
@@ -799,6 +809,7 @@ export function ProductListPage() {
                 onMove={canMove ? handleMoveSelected : undefined}
                 moveLabel={moveIntent}
                 onSetLevel={levelBranch ? () => setSettingLevel(true) : undefined}
+                onShare={canSharePicked ? () => setSharingTicked(true) : undefined}
                 onClear={clearTicks}
                 showingTicked={showingTicked}
                 onToggleShowTicked={() => setShowingTicked((on) => !on)}
@@ -854,6 +865,7 @@ export function ProductListPage() {
         onSendSelected={handleSendSelected}
         onMoveSelected={canMove ? handleMoveSelected : undefined}
         onSetLevelSelected={levelBranch ? () => setSettingLevel(true) : undefined}
+        onShareSelected={canSharePicked ? () => setSharingTicked(true) : undefined}
         onDoneSelecting={clearTicks}
         showingSelected={showingTicked}
         onToggleShowSelected={() => setShowingTicked((on) => !on)}
@@ -869,7 +881,22 @@ export function ProductListPage() {
           multi={branch?.isMultiBranch ?? false}
           sells={recordsSales}
           canChangeSettings={permissions.includes(PERMISSIONS.MANAGE_COMPANY_PROFILE)}
-          onClose={() => setSharedLinksOpen(false)}
+          canPrice={canChangePrices}
+          openLinkId={openLinkId}
+          onClose={() => {
+            setSharedLinksOpen(false)
+            setOpenLinkId(null)
+          }}
+        />
+      )}
+      {sharingTicked && branch?.working && (
+        <ShareTickedSheet
+          productIds={selectedIds}
+          branchId={branch.working.id}
+          companyName={client?.name ?? ''}
+          sells={recordsSales}
+          canPrice={canChangePrices}
+          onClose={() => setSharingTicked(false)}
         />
       )}
 
@@ -909,6 +936,7 @@ function SelectionBar({
   onMove,
   moveLabel,
   onSetLevel,
+  onShare,
   onClear,
   showingTicked = false,
   onToggleShowTicked,
@@ -926,6 +954,8 @@ function SelectionBar({
   moveLabel?: { intent: 'move' | 'ask' }
   /** One low-stock level for them at this branch (Phase 4). */
   onSetLevel?: () => void
+  /** Share them with a customer (GADGET_SELLERS_PLAN.md §9.2). */
+  onShare?: () => void
   onClear: () => void
 }) {
   return (
@@ -966,6 +996,12 @@ function SelectionBar({
         {onSetLevel && (
           <Button variant="secondary" onClick={onSetLevel}>
             Set low-stock level
+          </Button>
+        )}
+        {onShare && (
+          <Button variant="secondary" onClick={onShare}>
+            <Share2 className="h-4 w-4" aria-hidden="true" />
+            Share
           </Button>
         )}
         <button

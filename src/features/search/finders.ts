@@ -3,6 +3,7 @@ import { expectedApi } from '@/features/expected/api/expectedApi'
 import { statusOf, type OrderStatus } from '@/features/expected/orderStatus'
 import { productsApi } from '@/features/products/api/productsApi'
 import type { Product } from '@/features/products/types'
+import { endsText, shareApi } from '@/features/share/api'
 import { vendorsApi } from '@/features/vendors/api/vendorsApi'
 import type { NavAccess } from '@/layouts/navAccess'
 import { formatMoney } from '@/utils/money'
@@ -42,7 +43,7 @@ export interface FinderHelpers {
 }
 
 export interface RecordFinder {
-  key: 'products' | 'suppliers' | 'orders'
+  key: 'products' | 'suppliers' | 'orders' | 'shared-links'
   title: string
   icon: 'box' | 'truck' | 'doc'
   canUse: (access: NavAccess) => boolean
@@ -118,6 +119,27 @@ export const RECORD_FINDERS: RecordFinder[] = [
     },
     allPath: (query) => `/app/purchase-orders?q=${encodeURIComponent(query)}`,
     allLabel: (total, query) => `All ${total} purchase orders for “${query}”`,
+  },
+  {
+    // Links to picked products, by the name only the seller sees ("Tunde"), still working at the branch (§9.8).
+    key: 'shared-links',
+    title: 'Shared links',
+    icon: 'doc',
+    canUse: (access) => has(access, PERMISSIONS.SHARE_PRODUCTS),
+    find: async (query, { branchId }) => {
+      const links = (await shareApi.links(branchId ?? null, query)).filter((link) => link.name)
+      return {
+        total: links.length,
+        hits: links.slice(0, SHOWN_PER_GROUP).map((link) => ({
+          id: link.id,
+          title: link.name ?? link.label,
+          detail: `${link.label} · ends ${endsText(link.endsAt)}`,
+          to: `/app/products?open=shared-links&link=${link.id}`,
+        })),
+      }
+    },
+    allPath: () => '/app/products?open=shared-links',
+    allLabel: (total) => `All ${total} shared links`,
   },
 ]
 

@@ -653,6 +653,7 @@ export function AppRoutes() {
         <Route path="/o/:token" element={<PublicPurchaseOrderPage />} />
         {/* A shop's catalogue link (GADGET_SELLERS_PLAN.md §9): no account, the name finds one branch's products. */}
         <Route path="/s/:name" element={<PublicCataloguePage />} />
+        <Route path="/s/:name/:code" element={<PublicCataloguePage />} />
         <Route path="/q/:token" element={<PublicPriceRequestPage />} />
 
         {/* ------------------------------------------------------- Legacy workspace paths → /app */}

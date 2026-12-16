@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Copy, MessageCircle, Share2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, MessageCircle, Share2 } from 'lucide-react'
 import { Button } from '@/components/Button'
+import { ErrorState } from '@/components/ErrorState'
 import { Sheet } from '@/components/Sheet'
+import { Spinner } from '@/components/Spinner'
 import { useToast } from '@/components/useToast'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
-import { catalogueAddress, catalogueUrl, shareApi } from '@/features/share/api'
-import type { BranchLink } from '@/features/share/types'
-import { useShareSettings, withLink } from '@/features/share/useShareSettings'
+import { catalogueAddress, catalogueUrl, endsText, pickedUrl, shareApi } from '@/features/share/api'
+import { LinkForm, ShareActions } from '@/features/share/LinkForm'
+import { draftItems, itemsInput, type LinkDraft } from '@/features/share/linkDraft'
+import type { BranchLink, SharedLinkDetail } from '@/features/share/types'
+import { SHARED_LINKS_KEY, useSharedLinks, useShareSettings, withLink } from '@/features/share/useShareSettings'
 import { isAppError } from '@/types/api'
 
 /** The phone's own share sheet when there is one (research §9.1: people use it far more than our buttons). */
@@ -24,6 +29,8 @@ export function SharedLinksSheet({
   multi,
   sells,
   canChangeSettings,
+  canPrice,
+  openLinkId,
   onClose,
 }: {
   companyName: string
@@ -33,10 +40,32 @@ export function SharedLinksSheet({
   /** Records sales: a company that doesn't shares products only (§9.6). */
   sells: boolean
   canChangeSettings: boolean
+  /** Change selling prices: may type a link's own prices. */
+  canPrice: boolean
+  /** Opens straight on this link (from Search). */
+  openLinkId?: string | null
   onClose: () => void
 }) {
   const settings = useShareSettings()
   const links = branchId ? settings.links.filter((link) => link.branchId === branchId) : settings.links
+  const picked = useSharedLinks(branchId)
+  const [editingId, setEditingId] = useState<string | null>(openLinkId ?? null)
+
+  if (editingId) {
+    return (
+      <LinkEditor
+        id={editingId}
+        companyName={companyName}
+        sells={sells}
+        canPrice={canPrice}
+        onBack={() => {
+          setEditingId(null)
+          void picked.refetch()
+        }}
+        onClose={onClose}
+      />
+    )
+  }
 
   return (
     <Sheet open onClose={onClose} title="Shared links" subtitle="Send customers a link to your products. They tick what they want and ask you on WhatsApp.">
@@ -52,20 +81,177 @@ export function SharedLinksSheet({
           />
         ))}
         {settings.loaded && links.length === 0 && <p className="text-sm text-neutral-600">There’s no branch here to share.</p>}
+
+        <section aria-label="Links to picked products" className="mt-2">
+          <h3 className="text-sm font-semibold text-neutral-900">Links to picked products</h3>
+          {picked.links.length === 0 ? (
+            <p className="mt-1 text-sm text-neutral-600">
+              {picked.loading ? 'Loading…' : 'None working now. Tick products in Inventory, then Share, to send just those.'}
+            </p>
+          ) : (
+            <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+              {picked.links.map((link) => (
+                <li key={link.id}>
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(link.id)}
+                    data-shared-link={link.name ?? link.label}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-50"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-neutral-900">{link.name ?? link.label}</span>
+                      <span className="block text-xs text-neutral-500">
+                        {[
+                          link.name ? (link.productCount === 1 ? '1 product' : `${link.productCount} products`) : null,
+                          `ends ${endsText(link.endsAt)}`,
+                          link.createdBy ? `by ${link.createdBy}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <p className="text-sm text-neutral-600">
           {canChangeSettings ? (
             <>
-              Change a link’s name, its prices or the WhatsApp number in{' '}
+              Change a catalogue link’s name, its prices or the WhatsApp number in{' '}
               <Link to="/app/settings#share-products" className="font-medium text-primary-700 hover:underline">
                 Settings › Share products
               </Link>
               .
             </>
           ) : (
-            'Someone who manages the company’s settings can change a link’s name, prices and number.'
+            'Someone who manages the company’s settings can change a catalogue link’s name, prices and number.'
           )}
         </p>
       </div>
+    </Sheet>
+  )
+}
+
+/** One link to picked products: change what it holds and its prices in place, share it again, or end it (§9.5). */
+function LinkEditor({
+  id,
+  companyName,
+  sells,
+  canPrice,
+  onBack,
+  onClose,
+}: {
+  id: string
+  companyName: string
+  sells: boolean
+  canPrice: boolean
+  onBack: () => void
+  onClose: () => void
+}) {
+  const { showToast } = useToast()
+  const queryClient = useQueryClient()
+  const [detail, setDetail] = useState<SharedLinkDetail | null>(null)
+  const [draft, setDraft] = useState<LinkDraft | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'save' | 'end' | null>(null)
+
+  useEffect(() => {
+    let live = true
+    shareApi
+      .link(id)
+      .then((found) => {
+        if (!live) return
+        setDetail(found)
+        setDraft({ name: found.link.name ?? '', showsPrices: found.link.showsPrices, days: null, items: draftItems(found.items) })
+      })
+      .catch((err) => live && setError(isAppError(err) ? err.message : 'We couldn’t load this link.'))
+    return () => {
+      live = false
+    }
+  }, [id])
+
+  async function save() {
+    if (!draft) return
+    setBusy('save')
+    setError(null)
+    try {
+      const saved = await shareApi.changeLink(id, {
+        name: draft.name,
+        showsPrices: draft.showsPrices,
+        ...(draft.days ? { days: draft.days } : {}),
+        items: itemsInput(draft, canPrice),
+      })
+      setDetail(saved)
+      setDraft({ name: saved.link.name ?? '', showsPrices: saved.link.showsPrices, days: null, items: draftItems(saved.items) })
+      void queryClient.invalidateQueries({ queryKey: SHARED_LINKS_KEY })
+      showToast('Saved. The customer sees the change on the same link.', 'success')
+    } catch (err) {
+      setError(isAppError(err) ? err.message : 'That didn’t save. Try again.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function end() {
+    setBusy('end')
+    try {
+      await shareApi.endLink(id)
+      void queryClient.invalidateQueries({ queryKey: SHARED_LINKS_KEY })
+      showToast('Link ended. Its name is deleted.', 'success')
+      onBack()
+    } catch (err) {
+      setError(isAppError(err) ? err.message : 'That didn’t work. Try again.')
+      setBusy(null)
+    }
+  }
+
+  const title = detail ? (detail.link.name ?? detail.link.label) : 'Shared link'
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={title}
+      subtitle={detail ? `Ends ${endsText(detail.link.endsAt)}${detail.link.createdBy ? ` · by ${detail.link.createdBy}` : ''}` : undefined}
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button variant="secondary" onClick={onBack} disabled={busy != null}>
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+            All links
+          </Button>
+          <Button onClick={() => void save()} loading={busy === 'save'} disabled={!draft || draft.items.length === 0 || busy === 'end'}>
+            Save
+          </Button>
+        </div>
+      }
+    >
+      {draft && detail ? (
+        <div className="flex flex-col gap-5">
+          <div>
+            <p className="text-sm break-all text-neutral-700">{pickedUrl(detail.link).replace(/^https?:\/\//, '')}</p>
+            <div className="mt-2">
+              <ShareActions getUrl={async () => pickedUrl(detail.link)} title={`Picked for you at ${companyName}`} />
+            </div>
+          </div>
+          <LinkForm draft={draft} onChange={setDraft} sells={sells} canPrice={canPrice} branchId={detail.link.branchId} editing />
+          {error && <p className="text-sm text-danger-600">{error}</p>}
+          <div className="border-t border-neutral-100 pt-4">
+            <p className="text-sm text-neutral-600">Ending it stops the link at once and deletes its name.</p>
+            <Button variant="danger" className="mt-2" onClick={() => void end()} loading={busy === 'end'} disabled={busy === 'save'}>
+              End this link now
+            </Button>
+          </div>
+        </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={onBack} />
+      ) : (
+        <div className="flex justify-center py-8">
+          <Spinner />
+        </div>
+      )}
     </Sheet>
   )
 }

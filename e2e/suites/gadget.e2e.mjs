@@ -353,6 +353,56 @@ await check('share: a group shows on one card, each option by what differs ("128
   await customer.close()
 })
 
+// ------------------------------------------------------------------------------------------ 13
+await check('picked: tick, Share, a price for this link only; the customer sees "Picked for you"; edit shows "Updated"; Search finds it by name; End ends it', async () => {
+  await page.goto(`${UI}/app/products`)
+  await page.getByRole('checkbox', { name: 'Select Phone 13 128GB Black' }).check()
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: 'Share 1 product' })
+  await sheet.getByLabel('Who is it for? (optional)').fill('Tunde')
+  await sheet.getByLabel('Price of Phone 13 128GB Black on this link').fill('630000')
+  await sheet.getByRole('button', { name: 'Make the link' }).click()
+  const ready = page.getByRole('dialog', { name: 'Your link is ready' })
+  const address = (await ready.locator('[data-picked-address]').textContent()) ?? ''
+  assert(address.includes(`/s/${linkName}/`), address)
+  await page.screenshot({ path: SHOTS + '13-picked-ready.png' })
+  assert((await api(`/api/products/${phone.id}`, { token })).json.unitPrice === 650000, 'the selling price changed')
+  await ready.getByRole('button', { name: 'Done' }).click()
+
+  const customer = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const shop = await customer.newPage()
+  const url = `${UI}${address.slice(address.indexOf('/s/'))}`
+  await shop.goto(url)
+  await shop.locator('[data-picked-banner]').getByText('Picked for you').waitFor()
+  await shop.getByText('₦630,000').waitFor()
+
+  // Edit in place: add the spare screen (kept off the catalogue, but picked on purpose).
+  await page.getByRole('button', { name: 'More inventory actions' }).first().click()
+  await page.getByRole('menuitem', { name: 'Shared links' }).click()
+  await page.locator('[data-shared-link="Tunde"]').click()
+  const editor = page.getByRole('dialog', { name: 'Tunde' })
+  await editor.getByRole('button', { name: 'Add products' }).click()
+  await editor.getByLabel('Search products to add').fill('Spare')
+  await editor.getByRole('button', { name: 'Spare screen' }).click()
+  await editor.getByRole('button', { name: 'Save' }).click()
+  await page.getByText('Saved. The customer sees the change').waitFor()
+  await page.screenshot({ path: SHOTS + '13-picked-edit.png' })
+  await shop.reload()
+  await shop.getByRole('article', { name: 'Spare screen' }).waitFor()
+  await shop.locator('[data-picked-banner]').getByText(/Updated/).waitFor()
+  await shop.screenshot({ path: SHOTS + '13-picked-customer.png' })
+
+  await page.goto(`${UI}/app/search?q=tunde`)
+  await page.locator('[data-search-hit="Tunde"]').click()
+  const found = page.getByRole('dialog', { name: 'Tunde' })
+  await found.getByRole('button', { name: 'End this link now' }).click()
+  await page.getByText('Link ended.').waitFor()
+  await shop.reload()
+  await shop.getByText('This link has ended').waitFor()
+  await shop.getByRole('link', { name: 'See the full catalogue' }).waitFor()
+  await customer.close()
+})
+
 await browser.close()
 const failed = results.filter((r) => r[0] === 'FAIL')
 console.log(`\n${results.length - failed.length}/${results.length} passed`)

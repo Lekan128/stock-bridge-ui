@@ -4,13 +4,11 @@ import { Check, MessageCircle, Search } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { Logo } from '@/components/Logo'
 import { Skeleton } from '@/components/Skeleton'
-import { catalogueUrl, shareApi } from '@/features/share/api'
-import type { PublicCatalogue, PublicProduct } from '@/features/share/types'
+import { catalogueUrl, endsText, shareApi } from '@/features/share/api'
+import type { PublicCatalogue, PublicProduct, PublicSharedLink } from '@/features/share/types'
 import { isAppError } from '@/types/api'
 import { normaliseName } from '@/utils/normaliseName'
-
-/** How many products the WhatsApp message names before "+ N more" (§9.1: keep it short). */
-const MESSAGE_NAMES = 10
+import { askMessage, optionLabel, perUnit, whatsappLink } from '@/features/share/catalogueText'
 
 const words = {
   search: 'Search products',
@@ -19,6 +17,14 @@ const words = {
   more: 'Show more',
   inStock: 'In stock',
   fewLeft: 'Few left',
+  soldOut: 'Sold out',
+  pickedFor: 'Picked for you',
+  goodUntil: (when: string, prices: boolean) => (prices ? `Prices good until ${when}` : `Until ${when}`),
+  updated: (time: string) => `Updated ${time}`,
+  endedTitle: 'This link has ended',
+  endedBody: (company: string) => `Ask ${company} for a new one, or see everything they have.`,
+  message: (company: string) => `Message ${company}`,
+  fullCatalogue: 'See the full catalogue',
   ask: 'Ask on WhatsApp',
   askAbout: (n: number) => (n === 1 ? 'Ask about 1 on WhatsApp' : `Ask about ${n} on WhatsApp`),
   clear: 'Clear',
@@ -39,25 +45,6 @@ interface Card {
   imageUrl?: string
   category?: string
   options: { product: PublicProduct; label: string }[]
-}
-
-/**
- * "iPhone 13 256GB Blue" in the group "iPhone 13" reads "256GB Blue" on its card (§4). The group's name is matched
- * ignoring capitals, spaces and dashes; a name that doesn't start with it is shown whole.
- */
-export function optionLabel(name: string, group: string | undefined): string {
-  if (!group) return name
-  const want = normaliseName(group)
-  if (!want) return name
-  for (let end = 1; end <= name.length; end++) {
-    const head = normaliseName(name.slice(0, end))
-    if (head === want) {
-      const rest = name.slice(end).replace(/^[\s\-–—·:,/]+/, '')
-      return rest || name
-    }
-    if (!want.startsWith(head)) break
-  }
-  return name
 }
 
 function cardsOf(products: PublicProduct[]): Card[] {
@@ -90,34 +77,15 @@ function moneyIn(currency: string) {
   return (amount: number) => format.format(amount)
 }
 
-/** "/ kg" after a price, except for things counted one by one. */
-function perUnit(unit: string | undefined): string {
-  if (!unit) return ''
-  const word = unit.trim().toLowerCase()
-  return word === 'piece' || word === 'pieces' || word === 'pcs' || word === 'each' ? '' : ` / ${word}`
-}
-
-/** The one message sent on WhatsApp: the products asked about, then the link (§9.1). */
-export function askMessage(catalogue: PublicCatalogue, products: PublicProduct[], money: (n: number) => string): string {
-  const lines = products.slice(0, MESSAGE_NAMES).map((product) => {
-    const price = catalogue.showsPrices && product.price != null ? ` (${money(product.price)}${perUnit(product.priceUnit)})` : ''
-    return `• ${product.name}${price}`
-  })
-  if (products.length > MESSAGE_NAMES) lines.push(words.andMore(products.length - MESSAGE_NAMES))
-  return [words.greeting(catalogue.companyName), ...lines, '', catalogueUrl(catalogue.name)].join('\n')
-}
-
-function whatsappLink(number: string, text: string): string {
-  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`
-}
-
 /**
  * A shop's catalogue link, /s/<name> (GADGET_SELLERS_PLAN.md §9.2): no account, no customer details kept. The customer
  * ticks what they want and sends one WhatsApp message; the sale carries on in the chat. A company that doesn't record
  * sales shows its products only: no prices, no stock, nothing to tick (§9.6).
  */
 export function PublicCataloguePage() {
-  const { name = '' } = useParams<{ name: string }>()
+  const { name = '', code } = useParams<{ name: string; code?: string }>()
+  // A link to picked products (§9.2): its own prices, an end, and "Updated" when changed after it was sent.
+  const [picked, setPicked] = useState<PublicSharedLink | null>(null)
   const [catalogue, setCatalogue] = useState<PublicCatalogue | null>(null)
   const [products, setProducts] = useState<PublicProduct[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'problem'>('loading')
@@ -135,6 +103,23 @@ export function PublicCataloguePage() {
 
   useEffect(() => {
     let live = true
+    if (code) {
+      shareApi
+        .openPicked(name, code)
+        .then((found) => {
+          if (!live) return
+          setPicked(found)
+          setCatalogue(found.catalogue)
+          setProducts(found.catalogue.products)
+          setState('ready')
+        })
+        .catch((error) => {
+          if (live) setState(isAppError(error) && error.status === 404 ? 'missing' : 'problem')
+        })
+      return () => {
+        live = false
+      }
+    }
     shareApi
       .open(name, 0, query)
       .then((first) => {
@@ -150,7 +135,7 @@ export function PublicCataloguePage() {
     return () => {
       live = false
     }
-  }, [name, query, attempt])
+  }, [name, code, query, attempt])
 
   useEffect(() => {
     if (catalogue) document.title = catalogue.branchName ? `${catalogue.companyName} · ${catalogue.branchName}` : catalogue.companyName
@@ -168,6 +153,7 @@ export function PublicCataloguePage() {
   const money = useMemo(() => moneyIn(catalogue?.currency ?? 'NGN'), [catalogue?.currency])
   const cards = useMemo(() => cardsOf(products), [products])
   const canAsk = catalogue?.whatsapp != null
+  const pageUrl = code ? `${window.location.origin}/s/${name}/${code}` : catalogue ? catalogueUrl(catalogue.name) : ''
 
   async function showMore() {
     if (!catalogue) return
@@ -216,6 +202,35 @@ export function PublicCataloguePage() {
     )
   }
 
+  if (picked?.ended && catalogue) {
+    return (
+      <Shell>
+        <div className="mx-auto mt-16 max-w-sm text-center">
+          <h1 className="text-lg font-semibold text-neutral-900">{words.endedTitle}</h1>
+          <p className="mt-2 text-sm text-neutral-600">{words.endedBody(catalogue.companyName)}</p>
+          <div className="mt-5 flex flex-col items-center gap-2">
+            {catalogue.whatsapp && (
+              <a
+                href={whatsappLink(catalogue.whatsapp, words.greeting(catalogue.companyName).replace(' about:', ' about a new link.'))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {words.message(catalogue.companyName)}
+              </a>
+            )}
+            {picked.catalogueName && (
+              <a href={`/s/${picked.catalogueName}`} className="text-sm font-medium text-primary-700 hover:underline">
+                {words.fullCatalogue}
+              </a>
+            )}
+          </div>
+        </div>
+      </Shell>
+    )
+  }
+
   return (
     <Shell bottomPadding={ticked.size > 0}>
       <header className="flex items-center gap-3">
@@ -238,7 +253,17 @@ export function PublicCataloguePage() {
         </div>
       </header>
 
-      <div className="relative mt-4">
+      {picked && catalogue && (
+        <p className="mt-4 rounded-md bg-primary-50 px-3 py-2 text-sm text-primary-900" data-picked-banner>
+          <b className="font-semibold">{words.pickedFor}</b>
+          {' · '}
+          {words.goodUntil(endsText(picked.endsAt), catalogue.showsPrices)}
+          {picked.changedAt &&
+            ` · ${words.updated(new Date(picked.changedAt).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(' ', ''))}`}
+        </p>
+      )}
+
+      <div className={picked ? 'hidden' : 'relative mt-4'}>
         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
         <input
           type="search"
@@ -282,8 +307,16 @@ export function PublicCataloguePage() {
                                 </span>
                               )}
                               {product.stock && (
-                                <span className={product.stock === 'FEW_LEFT' ? 'text-xs font-medium text-warning-700' : 'text-xs text-accent-700'}>
-                                  {product.stock === 'FEW_LEFT' ? words.fewLeft : words.inStock}
+                                <span
+                                  className={
+                                    product.stock === 'SOLD_OUT'
+                                      ? 'text-xs font-medium text-neutral-500'
+                                      : product.stock === 'FEW_LEFT'
+                                        ? 'text-xs font-medium text-warning-700'
+                                        : 'text-xs text-accent-700'
+                                  }
+                                >
+                                  {product.stock === 'SOLD_OUT' ? words.soldOut : product.stock === 'FEW_LEFT' ? words.fewLeft : words.inStock}
                                 </span>
                               )}
                             </span>
@@ -312,7 +345,7 @@ export function PublicCataloguePage() {
                   </ul>
                   {canAsk && catalogue && ticked.size === 0 && (
                     <a
-                      href={whatsappLink(catalogue.whatsapp!, askMessage(catalogue, card.options.map((o) => o.product), money))}
+                      href={whatsappLink(catalogue.whatsapp!, askMessage(catalogue, card.options.map((o) => o.product), money, pageUrl))}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-700 hover:underline"
@@ -342,7 +375,7 @@ export function PublicCataloguePage() {
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-neutral-200 bg-white px-4 py-3 shadow-lg">
           <div className="mx-auto flex max-w-3xl items-center gap-2">
             <a
-              href={whatsappLink(catalogue.whatsapp!, askMessage(catalogue, [...ticked.values()], money))}
+              href={whatsappLink(catalogue.whatsapp!, askMessage(catalogue, [...ticked.values()], money, pageUrl))}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-primary-600 px-4 text-sm font-semibold text-white hover:bg-primary-700"

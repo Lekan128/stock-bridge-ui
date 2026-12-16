@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ArrowLeftRight, ChevronDown, Gauge, MessageSquarePlus, PackagePlus, Truck } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Gauge, MessageSquarePlus, PackagePlus, Share2, Truck } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { OverflowMenu, type OverflowMenuItem } from '@/components/OverflowMenu'
 import { InventoryActions, type InventoryBarProps } from '@/features/products/components/InventoryBar'
@@ -17,6 +17,8 @@ export interface InventoryActionBarProps extends InventoryBarProps {
   onMoveSelected?: () => void
   /** One low-stock level for the selection at this branch (Phase 4). */
   onSetLevelSelected?: () => void
+  /** Share the ticked products with a customer (GADGET_SELLERS_PLAN.md §9.2): with Share products on. */
+  onShareSelected?: () => void
   /** Clear: unticks everything and leaves selecting (was "Done"; the laptop's word, GADGET_SELLERS_PLAN.md §9.7). */
   onDoneSelecting: () => void
   /** "3 selected": show only the ticked products (and back), so ticks a search hides can be seen. */
@@ -42,6 +44,7 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
     onMoveSelected,
     moveLabel,
     onSetLevelSelected,
+    onShareSelected,
     onDoneSelecting,
     showingSelected = false,
     onToggleShowSelected,
@@ -117,6 +120,11 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
               ) : (
                 <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
               )}
+            </Button>
+          )}
+          {onShareSelected && (
+            <Button variant="secondary" onClick={onShareSelected} disabled={selectedCount === 0} aria-label="Share" className="px-2.5">
+              <Share2 className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
           {more.length > 0 && <OverflowMenu label="More for the ticked products" items={more} side="above" />}

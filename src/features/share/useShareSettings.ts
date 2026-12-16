@@ -30,3 +30,16 @@ export function withLink(settings: ShareSettings | undefined, link: BranchLink):
   if (!settings) return settings
   return { ...settings, links: settings.links.map((each) => (each.branchId === link.branchId ? link : each)) }
 }
+
+export const SHARED_LINKS_KEY = ['share', 'links'] as const
+
+/** Links to picked products still working at a branch (every branch the person sees when null), newest first. */
+export function useSharedLinks(branchId: string | null, enabled = true) {
+  const result = useApiQuery({
+    queryKey: [...SHARED_LINKS_KEY, branchId ?? 'all'],
+    queryFn: () => shareApi.links(branchId),
+    fallbackError: "Couldn't load your shared links.",
+    enabled,
+  })
+  return { links: result.data ?? [], loading: result.loading, error: result.error, refetch: result.refetch }
+}
