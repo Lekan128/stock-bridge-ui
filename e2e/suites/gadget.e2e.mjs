@@ -403,6 +403,42 @@ await check('picked: tick, Share, a price for this link only; the customer sees 
   await customer.close()
 })
 
+// ------------------------------------------------------------------------------------------ 14
+await check('the top box ticks every product in the long list, not only the rows drawn; with any ticked it clears them all', async () => {
+  // A list long enough that only part of it is drawn at a time (the owner's report: it ticked 13).
+  const many = await signup('ticks')
+  for (let i = 0; i < 70; i++) {
+    const form = new FormData()
+    form.append('product', new Blob([JSON.stringify({ name: `Item ${String(i).padStart(2, '0')}`, sku: `T-${i}`, unitOfMeasure: 'PIECE' })], { type: 'application/json' }))
+    await api('/api/products', { token: many.tokens.accessToken, method: 'POST', body: form })
+  }
+  const ctx = await contextFor(many)
+  const list = await ctx.newPage()
+  await list.goto(`${UI}/app/products`)
+  await list.getByText('Item 00').first().waitFor()
+  const rows = await list.locator('table tbody tr').count()
+  const selectedText = list.getByText(/\d+ products? selected/)
+
+  await list.getByRole('checkbox', { name: 'Select all 70 products in this list' }).click()
+  await list.getByText('70 products selected').waitFor()
+  // Scroll to the end: the last product is ticked too.
+  await list.mouse.wheel(0, 20000)
+  await list.getByRole('checkbox', { name: 'Select Item 69' }).waitFor()
+  assert(await list.getByRole('checkbox', { name: 'Select Item 69' }).isChecked(), 'Item 69 is not ticked')
+
+  // Untick one, then the top box clears every tick, wherever they are.
+  await list.getByRole('checkbox', { name: 'Select Item 69' }).uncheck()
+  await list.getByText('69 products selected').waitFor()
+  await list.mouse.wheel(0, -20000)
+  await list.getByRole('checkbox', { name: 'Clear all 69 ticked' }).click()
+  await selectedText.waitFor({ state: 'detached' })
+  await list.mouse.wheel(0, 20000)
+  await list.getByRole('checkbox', { name: 'Select Item 68' }).waitFor()
+  assert(!(await list.getByRole('checkbox', { name: 'Select Item 68' }).isChecked()), 'Item 68 still ticked after clearing')
+  console.log(`    (${rows} of 70 rows were drawn at first)`)
+  await ctx.close()
+})
+
 await browser.close()
 const failed = results.filter((r) => r[0] === 'FAIL')
 console.log(`\n${results.length - failed.length}/${results.length} passed`)

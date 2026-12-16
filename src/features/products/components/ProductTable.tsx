@@ -43,7 +43,12 @@ export interface ProductSort {
 export interface ProductTableSelection {
   selectedIds: string[]
   onToggle: (id: string, selected: boolean) => void
-  /** Ticks or clears every row currently on screen — never rows on other pages. */
+  /** How many products the whole list holds: every page, or all of the long list, not only the rows drawn. */
+  listTotal: number
+  /**
+   * The top box. With nothing ticked it ticks every product in the list (owner, 2026-12-16: it used to tick only the
+   * 13 rows drawn on the long list); with anything ticked it clears every tick, wherever they are.
+   */
   onToggleAll: (selected: boolean) => void
 }
 
@@ -99,7 +104,7 @@ const BASE_COLUMNS: { field: ProductSortField; label: string; align?: 'right' }[
 /** Every column but Name has a set width, so the table never resizes as rows come and go (see the table below). */
 const COLUMN_WIDTHS: Partial<Record<ProductSortField, number>> = {
   sku: 8,
-  unitPrice: 8,
+  unitPrice: 9,
   quantityOnHand: 12,
   active: 5.5,
 }
@@ -151,8 +156,11 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
     return unitOfMeasureOptions.find((option) => option.code === code)?.label
   }
 
-  const selectedOnPage = products.filter((product) => selection?.selectedIds.includes(product.id)).length
-  const allOnPageSelected = products.length > 0 && selectedOnPage === products.length
+  const tickedCount = selection?.selectedIds.length ?? 0
+  const allInListTicked =
+    tickedCount > 0 &&
+    tickedCount >= (selection?.listTotal ?? 0) &&
+    products.every((product) => selection?.selectedIds.includes(product.id))
   /**
    * "Some but not all" is a third state, and a checkbox that shows it as *unticked* tells the
    * reader their selection was lost. `indeterminate` is a DOM property with no HTML attribute,
@@ -160,8 +168,8 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
    */
   const headerRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    if (headerRef.current) headerRef.current.indeterminate = selectedOnPage > 0 && !allOnPageSelected
-  }, [selectedOnPage, allOnPageSelected])
+    if (headerRef.current) headerRef.current.indeterminate = tickedCount > 0 && !allInListTicked
+  }, [tickedCount, allInListTicked])
 
   return (
     // `font-narrow`: Plex's condensed width for this dense table (plan §2), so long product names
@@ -189,12 +197,12 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
               <input
                 ref={headerRef}
                 type="checkbox"
-                checked={allOnPageSelected}
-                onChange={(event) => selection.onToggleAll(event.target.checked)}
+                checked={allInListTicked}
+                onChange={() => selection.onToggleAll(tickedCount === 0)}
                 aria-label={
-                  allOnPageSelected
-                    ? `Clear the ${products.length} products selected ${virtual ? 'here' : 'on this page'}`
-                    : `Select every product ${virtual ? 'shown' : 'on this page'} (${products.length})`
+                  tickedCount > 0
+                    ? `Clear all ${tickedCount} ticked`
+                    : `Select all ${selection.listTotal} products in this list`
                 }
                 className="h-4 w-4 cursor-pointer rounded-sm border-neutral-300 accent-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               />
@@ -319,7 +327,7 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
               </td>
               <td className="border-b border-neutral-100 px-4 py-2.5 break-words text-neutral-600">{product.sku}</td>
               {showsSellingPrice && (
-                <td className="border-b border-neutral-100 px-4 py-2.5 text-right whitespace-nowrap tabular-nums text-neutral-700">
+                <td className="border-b border-neutral-100 px-4 py-2.5 text-right break-words tabular-nums text-neutral-700">
                   {(() => {
                     // "All branches" with prices per branch (V107): the lowest to the highest where they differ.
                     const range = branchPrices.showingAll ? branchPrices.range(product) : null

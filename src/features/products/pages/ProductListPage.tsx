@@ -67,6 +67,11 @@ function isStockStatusFilter(value: string | null): value is StockStatusFilter {
 }
 
 const PAGE_SIZE = 20
+/**
+ * The top box ticks at most this many: enough for a whole category or search, and few enough that the next screen
+ * (Stock in takes the products in its address) and a shared link stay workable.
+ */
+const MOST_TICKED_AT_ONCE = 200
 /** How long typing pauses before a search runs: against the server, and on the phone's copy. */
 const SERVER_SEARCH_PAUSE_MS = 350
 const DEVICE_SEARCH_PAUSE_MS = 100
@@ -290,20 +295,18 @@ export function ProductListPage() {
   ).total
   const [renderedProducts, setRenderedProducts] = useState<Product[]>([])
 
-  const server = useProducts(
-    {
-      search: committedSearch || undefined,
-      active: statusFilter === 'all' ? undefined : statusFilter === 'active',
-      categoryId: categoryFilter || undefined,
-      stockStatus: stockLevelFilter === 'all' ? undefined : stockLevelFilter,
-      hasSellingPrice: priceFilter === 'all' ? undefined : priceFilter === 'has',
-      page,
-      size: PAGE_SIZE,
-      sort: `${sort.field},${sort.direction}`,
-    },
-    { enabled: !onDevice },
-  )
+  const serverQuery = {
+    search: committedSearch || undefined,
+    active: statusFilter === 'all' ? undefined : statusFilter === 'active',
+    categoryId: categoryFilter || undefined,
+    stockStatus: stockLevelFilter === 'all' ? undefined : stockLevelFilter,
+    hasSellingPrice: priceFilter === 'all' ? undefined : priceFilter === 'has',
+    sort: `${sort.field},${sort.direction}`,
+  }
+  const server = useProducts({ ...serverQuery, page, size: PAGE_SIZE }, { enabled: !onDevice })
   const { data, loading, error, refetch } = server
+  /** Every product the list holds, on every page or all down the long list. */
+  const listTotal = onDevice ? catalogList.total : (data?.totalElements ?? 0)
   const showingSaved = onDevice ? (!online || catalog.behind) && catalog.syncedAt != null : server.showingSaved
   const updatedAt = onDevice ? catalog.syncedAt : server.updatedAt
   // A promise, so "Trying…" lasts as long as the attempt does.
@@ -467,15 +470,24 @@ export function ProductListPage() {
     setShowingTicked(false)
   }
 
-  function toggleAllOnPage(selected: boolean) {
-    const onPage = onDevice ? renderedProducts : (data?.content ?? [])
-    const idsOnPage = onPage.map((product) => product.id)
-    if (selected) rememberNames(onPage)
-    setSelectedIds((current) =>
-      selected
-        ? [...current.filter((id) => !idsOnPage.includes(id)), ...idsOnPage]
-        : current.filter((id) => !idsOnPage.includes(id)),
-    )
+  /** The top box: every product in the list (to a limit), not only the rows drawn; or clear every tick. */
+  async function toggleAllInList(selected: boolean) {
+    if (!selected) {
+      clearTicks()
+      return
+    }
+    try {
+      const products = onDevice
+        ? await catalogList.firstRows(MOST_TICKED_AT_ONCE)
+        : (await productsApi.list({ ...serverQuery, page: 0, size: MOST_TICKED_AT_ONCE })).content
+      rememberNames(products)
+      setSelectedIds(products.map((product) => product.id))
+      if (listTotal > MOST_TICKED_AT_ONCE) {
+        showToast(`Ticked the first ${MOST_TICKED_AT_ONCE} of ${listTotal.toLocaleString()}. Search or filter to tick others.`, 'info')
+      }
+    } catch {
+      showToast('We couldn’t tick them all. Try again.', 'error')
+    }
   }
 
   function handleStatusFilterChange(value: ProductStatusFilter) {
@@ -722,7 +734,7 @@ export function ProductListPage() {
           whereShown={whereShown}
           showOthers={showOthers}
           onShowOthers={setShowOthers}
-          selection={canSelect ? { selectedIds, onToggle: toggleSelected, onToggleAll: toggleAllOnPage } : undefined}
+          selection={canSelect ? { selectedIds, listTotal, onToggle: toggleSelected, onToggleAll: (all) => void toggleAllInList(all) } : undefined}
           selectionBar={
             canSelect && selectedIds.length > 0 ? (
               <SelectionBar
@@ -823,7 +835,7 @@ export function ProductListPage() {
                   incomingFor={incomingFor}
                   selection={
                     canSelect
-                      ? { selectedIds, onToggle: toggleSelected, onToggleAll: toggleAllOnPage }
+                      ? { selectedIds, listTotal, onToggle: toggleSelected, onToggleAll: (all) => void toggleAllInList(all) }
                       : undefined
                   }
                   quickActions={quickActions}
