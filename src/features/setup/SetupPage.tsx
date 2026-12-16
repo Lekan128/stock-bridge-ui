@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Plus, Store, UtensilsCrossed, X } from 'lucide-react'
+import { Check, Plus, Store, UtensilsCrossed, X } from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { buttonClassName } from '@/components/Button'
+import { Sheet } from '@/components/Sheet'
 import { Switch } from '@/components/Switch'
 import { setupApi, type BusinessKind, type SetupFeatures, type SetupState } from '@/features/setup/setupApi'
 import { isAppError } from '@/types/api'
@@ -63,6 +64,7 @@ function SetupSteps({ start }: { start: SetupState }) {
   const queryClient = useQueryClient()
   const [step, setStep] = useState(start.step ?? 1)
   const [kind, setKind] = useState<BusinessKind | null>(start.kind ?? null)
+  const [changing, setChanging] = useState(false)
   const [many, setMany] = useState(start.branches.length > 1)
   const [names, setNames] = useState<string[]>(
     start.branches.length > 1 ? start.branches : [start.branches[0] ?? 'Head Office', ''],
@@ -261,36 +263,66 @@ function SetupSteps({ start }: { start: SetupState }) {
 
       {step === 3 && (
         <>
+          {/* A short summary, not a list to read (owner, 2026-12-16; GADGET_SELLERS_PLAN.md §9.11): most people keep
+              what's suggested, so the names of what's on, a glance at what else there is, and Start. */}
           <Heading
-            title="What you'll use"
+            title="You’re all set."
             hint={
-              kind === 'RESTAURANT'
-                ? "Switched on: what restaurants, hotels and bars usually use. Change any of them now, or later in Settings → Features."
-                : kind === 'SHOP'
-                  ? 'Switched on: what shops and supermarkets usually use. Change any of them now, or later in Settings → Features.'
-                  : 'Change any of them now, or later in Settings → Features.'
+              chosen != null
+                ? 'Switched on:'
+                : kind === 'RESTAURANT'
+                  ? 'Switched on, from what restaurants, hotels and bars usually use:'
+                  : kind === 'SHOP'
+                    ? 'Switched on, from what shops and supermarkets usually use:'
+                    : 'Switched on, the basics:'
             }
           />
-          <FeatureList kind={kind} many={many && branches.length > 1} features={features} onChange={setChosen} />
-          <p className="text-sm text-neutral-500">
-            Always included: stock, deliveries, counts, suppliers, purchase orders and staff.
-          </p>
+          <OnSummary kind={kind} many={many && branches.length > 1} features={features} onMore={() => setChanging(true)} />
           <Footer
             error={error}
             main={
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => finish(features)}
-                className={buttonClassName('action', 'h-12 w-full text-base font-semibold')}
-              >
-                {busy ? 'Setting up…' : 'Start with these'}
-              </button>
+              <div className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => finish(features)}
+                  className={buttonClassName('action', 'h-12 w-full text-base font-semibold')}
+                >
+                  {busy ? 'Setting up…' : 'Start'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChanging(true)}
+                  disabled={busy}
+                  className="h-11 text-[15px] font-semibold text-primary-600 hover:underline disabled:opacity-60"
+                >
+                  Change what’s on
+                </button>
+              </div>
             }
             onBack={() => go(2)}
             onSkip={() => finish(null)}
             busy={busy}
           />
+          {changing && (
+            <Sheet
+              open
+              onClose={() => setChanging(false)}
+              title="What’s on"
+              subtitle="Change any now, or later in Settings."
+              footer={
+                <button
+                  type="button"
+                  onClick={() => setChanging(false)}
+                  className={buttonClassName('action', 'h-12 w-full text-base font-semibold')}
+                >
+                  Done
+                </button>
+              }
+            >
+              <FeatureList kind={kind} many={many && branches.length > 1} features={features} onChange={setChosen} />
+            </Sheet>
+          )}
         </>
       )}
     </Page>
@@ -369,71 +401,142 @@ interface Line {
   detail: string
   /** Part of selling: off, and can't be switched on, while Record sales is off. */
   needsSales?: boolean
+  /** A shorter name for the summary's tags. */
+  tag?: string
 }
 
 function lines(kind: BusinessKind | null, many: boolean): Line[] {
   const list: Line[] = [
     {
+      key: 'recordSales',
+      title: 'Record sales',
+      detail: 'Ring up sales on any phone. Stock goes down by itself.',
+    },
+    {
       key: 'areas',
       title: 'Areas',
       detail:
         kind === 'RESTAURANT'
-          ? 'Keep stock in separate places in each branch, starting with Store, Kitchen and Bar. Move stock between them and see what each one holds.'
-          : 'Keep stock in separate places in each branch, starting with Store and Shop floor. Move stock between them and see what each one holds.',
-    },
-    {
-      key: 'recordSales',
-      title: 'Record sales',
-      detail: "Ring up what you sell on any phone. Stock goes down by itself, and you see each day's takings.",
+          ? 'Store, Kitchen and Bar kept apart. Move stock between them.'
+          : 'Store and Shop floor kept apart. Move stock between them.',
     },
     {
       key: 'madeHere',
       title: 'Sell things you make',
-      detail: 'Menu items made from your stock, like jollof rice from rice, oil and tomatoes. Selling one takes its ingredients out.',
+      detail: 'Items made from your stock, like a meal or a gift box.',
       needsSales: true,
     },
     // Side by side, not one under the other (owner, 2026-12-07): a table has a bill, a person has a tab.
-    {
-      key: 'tables',
-      title: 'Tables',
-      detail: 'Each table keeps its bill while people order, and you see which tables are waiting to pay.',
-      needsSales: true,
-    },
+    { key: 'tables', title: 'Tables', detail: 'Each table keeps its bill while people order.', needsSales: true },
     {
       key: 'bills',
       title: 'Tabs (pay later)',
-      detail: 'A tab for someone not at a table, like a customer at the bar, a room or a party. Add to it as they order, and take payment when they’re done.',
+      tag: 'Tabs',
+      detail: 'A bill for someone not at a table, paid when they’re done.',
       needsSales: true,
     },
-  ]
-  list.push(
     {
       key: 'tickets',
       title: 'Kitchen and bar tickets',
-      detail: 'Each order goes to the kitchen or bar that makes it, as a ticket to work from.',
+      tag: 'Kitchen tickets',
+      detail: 'Each order goes to the kitchen or bar that makes it.',
       needsSales: true,
     },
     {
       key: 'charges',
       title: 'Charges and taxes',
-      detail: 'VAT or a service charge added to every sale and receipt. You set the rates after this.',
+      detail: 'VAT or service charge on every sale, once you set the rate.',
       needsSales: true,
     },
     {
       key: 'countCash',
       title: 'Count cash at open and close',
-      detail: 'Cashiers count the drawer at the start and end of the day, so any difference shows.',
+      tag: 'Cash counts',
+      detail: 'Cashiers count the drawer at open and close, so any difference shows.',
       needsSales: true,
     },
-  )
+    // Not about selling: a company that only keeps stock can share or group its products too.
+    { key: 'shareProducts', title: 'Share products', detail: 'Send customers a link to your products, to ask on WhatsApp.' },
+    { key: 'groups', title: 'Groups', detail: 'The same item in sizes or colours, kept together.' },
+  ]
   if (many) {
     list.push({
       key: 'branchPrices',
       title: 'Different prices at each branch',
-      detail: 'Off: one price list for every branch. On: each branch can set its own.',
+      tag: 'Branch prices',
+      detail: 'Off: one price list for every branch. On: each branch sets its own.',
     })
   }
   return list
+}
+
+/** Part of the app for everyone, so never a switch: shown as tags so nobody thinks what's on is all there is. */
+const ALWAYS_INCLUDED = ['Stock counts', 'Suppliers', 'Purchase orders', 'Staff and roles']
+const ALSO_INCLUDED = ['Branches', 'Low-stock alerts', 'Stock movements', 'Price sheets']
+
+function isOn(line: Line, features: SetupFeatures): boolean {
+  return !(line.needsSales && features.recordSales !== true) && features[line.key] === true
+}
+
+/** Step 3's summary: the names of what's on, then "Also in Procure Paddy" as tags, ending "+ N more". */
+function OnSummary({
+  kind,
+  many,
+  features,
+  onMore,
+}: {
+  kind: BusinessKind | null
+  many: boolean
+  features: SetupFeatures
+  onMore: () => void
+}) {
+  const all = lines(kind, many)
+  const on = all.filter((line) => isOn(line, features))
+  const also = [...ALWAYS_INCLUDED, ...all.filter((line) => !isOn(line, features)).map((line) => line.tag ?? line.title), ...ALSO_INCLUDED]
+  // Fewer tags when more is on, so Start stays in reach on a phone.
+  const shown = also.slice(0, on.length >= 6 ? 5 : 7)
+  return (
+    <div className="flex flex-col gap-5">
+      {on.length > 0 ? (
+        <ul className="overflow-hidden rounded-lg border border-neutral-200 bg-white" aria-label="Switched on">
+          {on.map((line, index) => (
+            <li
+              key={line.key}
+              className={`flex items-center gap-2.5 px-4 py-3 text-[15px] font-medium text-neutral-900 ${index > 0 ? 'border-t border-neutral-100' : ''}`}
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+                <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
+              </span>
+              {line.title}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-neutral-600">Nothing extra. Stock, counts, suppliers and purchase orders are always there.</p>
+      )}
+      <div className="flex flex-col gap-2">
+        <p className="text-sm text-neutral-600">Also in Procure Paddy, whenever you need it:</p>
+        <ul className="flex flex-wrap gap-1.5" aria-label="Also in Procure Paddy">
+          {shown.map((name) => (
+            <li key={name} className="rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[13px] text-neutral-700">
+              {name}
+            </li>
+          ))}
+          {also.length > shown.length && (
+            <li>
+              <button
+                type="button"
+                onClick={onMore}
+                className="rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[13px] font-semibold text-primary-700 hover:bg-primary-100"
+              >
+                + {also.length - shown.length} more
+              </button>
+            </li>
+          )}
+        </ul>
+      </div>
+    </div>
+  )
 }
 
 function FeatureList({
@@ -449,9 +552,15 @@ function FeatureList({
 }) {
   const baseId = useId()
   const sells = features.recordSales === true
+  // What's on first, in the order it had when the sheet opened: a line doesn't jump when it's switched.
+  const [order] = useState(() => {
+    const all = lines(kind, many)
+    return [...all.filter((line) => isOn(line, features)), ...all.filter((line) => !isOn(line, features))].map((line) => line.key)
+  })
+  const byKey = new Map(lines(kind, many).map((line) => [line.key, line]))
   return (
     <ul className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
-      {lines(kind, many).map((line, index) => {
+      {order.flatMap((key) => byKey.get(key) ?? []).map((line, index) => {
         const off = line.needsSales && !sells
         const checked = !off && features[line.key] === true
         const titleId = `${baseId}-${line.key}`

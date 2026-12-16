@@ -56,6 +56,8 @@ export interface InventoryBarProps {
   onPriceSheet?: () => void
   /** Shared links (GADGET_SELLERS_PLAN.md §9.5): with Share products on, for whoever may share. */
   onSharedLinks?: () => void
+  /** Share products is off: the line stays, marked Off, for whoever can switch it on (owner, 2026-12-16, §9.11). */
+  onShareOff?: () => void
   /** "Select products" (§9.9): a phone's visible way into ticking, besides press and hold; first in its ⋯. */
   onSelectProducts?: () => void
   /** How the Move button reads for this person (Part 5): "Ask for stock" for a cook, "Move stock" otherwise. */
@@ -125,6 +127,9 @@ function inventoryMenuItems(props: InventoryBarProps, compact: boolean): Overflo
       : []),
     ...(props.onSharedLinks
       ? [{ label: 'Shared links', icon: <Share2 className={icon} aria-hidden="true" />, onSelect: props.onSharedLinks }]
+      : []),
+    ...(props.onShareOff
+      ? [{ label: 'Share products', tag: 'Off', icon: <Share2 className={icon} aria-hidden="true" />, onSelect: props.onShareOff }]
       : []),
     ...(props.onGiveBack
       ? [{ label: 'Give back or report', icon: <Undo2 className={icon} aria-hidden="true" />, onSelect: props.onGiveBack }]

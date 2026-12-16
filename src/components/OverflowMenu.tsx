@@ -9,6 +9,8 @@ export interface OverflowMenuItem {
   /** Red text — the only way a destructive action appears outside a confirmation (B2). */
   tone?: 'danger'
   disabled?: boolean
+  /** A small tag at the end of the line, like "Off" on a feature that's switched off. */
+  tag?: string
 }
 
 export interface OverflowMenuProps {
@@ -121,6 +123,9 @@ export function OverflowMenu({ items, label = 'More actions', align = 'right', s
             >
               {item.icon}
               {item.label}
+              {item.tag && (
+                <span className="ml-auto rounded bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-neutral-600">{item.tag}</span>
+              )}
             </button>
           ))}
         </div>

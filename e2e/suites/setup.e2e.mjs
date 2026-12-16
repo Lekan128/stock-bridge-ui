@@ -116,20 +116,32 @@ await check('step 2: More than one asks the names, Head Office first; a missing 
   await page.getByRole('button', { name: 'Remove branch 3' }).click()
   assert((await page.getByLabel('Branch 3', { exact: true }).count()) === 0, 'branch 3 still there')
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('heading', { name: "What you'll use" }).waitFor()
+  await page.getByRole('heading', { name: 'You’re all set.' }).waitFor()
 })
 
 await check("step 3 starts with what restaurants use; Tables and Tabs side by side; branch prices only with two branches", async () => {
-  await page.getByText(/Switched on: what restaurants, hotels and bars usually use/).waitFor()
+  await page.getByText(/Switched on, from what restaurants, hotels and bars usually use/).waitFor()
+  // The summary: names of what's on, tags for the rest, Start (owner, 2026-12-16).
+  const summary = (await page.getByRole('list', { name: 'Switched on' }).innerText()).split('\n').map((t) => t.trim()).filter(Boolean)
+  for (const name of ['Record sales', 'Areas', 'Sell things you make', 'Tables', 'Tabs (pay later)', 'Kitchen and bar tickets', 'Charges and taxes']) {
+    assert(summary.includes(name), `${name} not in the summary: ${summary}`)
+  }
+  assert(!summary.includes('Share products') && !summary.includes('Groups'), `restaurant summary: ${summary}`)
+  const tags = page.getByRole('list', { name: 'Also in Procure Paddy' })
+  await tags.getByText('Stock counts').waitFor()
+  assert((await tags.getByText('Deliveries').count()) === 0, 'Deliveries is a tag')
+  await page.screenshot({ path: SHOTS + '5-step3-restaurant-phone.png', fullPage: true })
+  await tags.getByRole('button', { name: /^\+ \d+ more$/ }).click()
+  await page.getByRole('dialog', { name: 'What’s on' }).waitFor()
   const on = async (name) => (await page.getByRole('switch', { name, exact: true }).getAttribute('aria-checked')) === 'true'
   for (const name of ['Areas', 'Record sales', 'Sell things you make', 'Tables', 'Tabs (pay later)', 'Kitchen and bar tickets', 'Charges and taxes']) {
     assert(await on(name), `${name} is off`)
   }
   assert(!(await on('Count cash at open and close')), 'Count cash is on')
   assert(!(await on('Different prices at each branch')), 'Different prices is on')
-  await page.getByText(/starting with Store, Kitchen and Bar/).waitFor()
-  await page.getByText('Always included: stock, deliveries, counts, suppliers, purchase orders and staff.').waitFor()
-  await page.screenshot({ path: SHOTS + '5-step3-restaurant-phone.png', fullPage: true })
+  assert(!(await on('Share products')) && !(await on('Groups')), 'Share products or Groups on for a restaurant')
+  await page.getByText(/Store, Kitchen and Bar kept apart/).waitFor()
+  await page.screenshot({ path: SHOTS + '5b-step3-change-phone.png', fullPage: true })
   // Tabs off leaves Tables as it was: neither sits under the other.
   await page.getByRole('switch', { name: 'Tabs (pay later)', exact: true }).click()
   assert(await on('Tables'), 'Tables went off with Tabs')
@@ -141,6 +153,9 @@ await check("step 3 starts with what restaurants use; Tables and Tabs side by si
   await page.screenshot({ path: SHOTS + '6-step3-no-sales-phone.png', fullPage: true })
   await page.getByRole('switch', { name: 'Record sales', exact: true }).click()
   assert(await on('Count cash at open and close'), 'Count cash forgot it was switched on')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('dialog', { name: 'What’s on' }).waitFor({ state: 'detached' })
+  await page.getByRole('list', { name: 'Switched on' }).getByText('Count cash at open and close').waitFor()
 })
 
 await check('Back keeps the names; Finish later keeps every answer and changes nothing yet', async () => {
@@ -148,7 +163,7 @@ await check('Back keeps the names; Finish later keeps every answer and changes n
   await page.getByRole('heading', { name: 'How many branches do you have?' }).waitFor()
   assert((await page.getByLabel('Branch 2', { exact: true }).inputValue()) === 'Yaba', 'Yaba forgotten')
   await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('heading', { name: "What you'll use" }).waitFor()
+  await page.getByRole('heading', { name: 'You’re all set.' }).waitFor()
   await page.getByRole('button', { name: 'Finish later' }).click()
   await page.waitForURL(`${UI}/app`)
   assert(psql(`SELECT count(*) FROM branches b JOIN clients c ON c.id = b.client_id WHERE c.slug = '${restaurantId}';`) === '1', 'a branch made before Finish')
@@ -161,10 +176,13 @@ await check('Back keeps the names; Finish later keeps every answer and changes n
 
 await check('Continue reopens step 3 as it was left; Start with these makes the branches, areas and switches', async () => {
   await page.getByRole('link', { name: 'Continue' }).click()
-  await page.getByRole('heading', { name: "What you'll use" }).waitFor()
+  await page.getByRole('heading', { name: 'You’re all set.' }).waitFor()
+  await page.getByRole('list', { name: 'Switched on' }).getByText('Count cash at open and close').waitFor()
+  await page.getByRole('button', { name: 'Change what’s on' }).click()
   assert((await page.getByRole('switch', { name: 'Count cash at open and close', exact: true }).getAttribute('aria-checked')) === 'true', 'Count cash forgotten')
   await page.getByRole('switch', { name: 'Different prices at each branch', exact: true }).click()
-  await page.getByRole('button', { name: 'Start with these' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
   await page.waitForURL(`${UI}/app`, { timeout: 30000 })
   // Two branches now: the phone asks where it is, once, as for any company with branches.
   await page.getByRole('heading', { name: 'Which branch are you at?' }).waitFor({ timeout: 20000 })
@@ -205,8 +223,10 @@ await check('on a laptop: the same steps, as a narrow column', async () => {
   await laptop.getByLabel('Branch 2', { exact: true }).fill('Warehouse')
   await laptop.screenshot({ path: SHOTS + '11-step2-laptop.png' })
   await laptop.getByRole('button', { name: 'Next' }).click()
-  await laptop.getByText(/Switched on: what shops and supermarkets usually use/).waitFor()
-  await laptop.getByText(/starting with Store and Shop floor/).waitFor()
+  await laptop.getByText(/Switched on, from what shops and supermarkets usually use/).waitFor()
+  // Shops start with Share products on; Groups stays off (owner, 2026-12-16).
+  await laptop.getByRole('list', { name: 'Switched on' }).getByText('Share products').waitFor()
+  assert((await laptop.getByRole('list', { name: 'Switched on' }).getByText('Groups').count()) === 0, 'Groups on for a shop')
   await laptop.screenshot({ path: SHOTS + '12-step3-shop-laptop.png', fullPage: true })
   await context.close()
 })
@@ -219,7 +239,7 @@ await check('a shop that skips its branches and the last step gets stock only, a
   await shop.getByRole('button', { name: /Shop, supermarket or other business/ }).click()
   await shop.getByRole('button', { name: 'Next' }).click()
   await shop.getByRole('button', { name: 'Skip this step' }).click()
-  await shop.getByRole('heading', { name: "What you'll use" }).waitFor()
+  await shop.getByRole('heading', { name: 'You’re all set.' }).waitFor()
   await shop.getByRole('button', { name: 'Skip this step' }).click()
   await shop.waitForURL(`${UI}/app`, { timeout: 30000 })
   const areas = areasOf(companyId)
@@ -245,7 +265,7 @@ await check('skipping every step leaves the company as signup made it, with Area
   await skip.getByText('Step 2 of 3').waitFor()
   await skip.getByRole('button', { name: 'Skip this step' }).click()
   await skip.getByText('Step 3 of 3').waitFor()
-  await skip.getByText('Change any of them now, or later in Settings → Features.', { exact: true }).waitFor()
+  await skip.getByText('Switched on, the basics:', { exact: true }).waitFor()
   await skip.getByRole('button', { name: 'Skip this step' }).click()
   await skip.waitForURL(`${UI}/app`, { timeout: 30000 })
   const flags = company(companyId, "coalesce(business_kind, 'none') || ' ' || sells_stock || ' ' || setup_step")

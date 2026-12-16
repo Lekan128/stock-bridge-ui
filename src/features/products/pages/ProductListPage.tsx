@@ -14,6 +14,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { SharedLinksSheet } from '@/features/share/SharedLinksSheet'
+import { TurnOnShareSheet } from '@/features/share/TurnOnShareSheet'
 import { PutInGroupSheet } from '@/features/products/groups/PutInGroupSheet'
 import { useGroupSettings } from '@/features/products/groups/useProductGroups'
 import { ShareTickedSheet } from '@/features/share/ShareTickedSheet'
@@ -203,6 +204,9 @@ export function ProductListPage() {
     branch.recordable.some((entry) => entry.id === branch.working?.id)
   const share = useShareSettings()
   const canShare = share.on && permissions.includes(PERMISSIONS.SHARE_PRODUCTS)
+  // Off, it stays in ⋯ marked Off for whoever can switch it on (§9.11); everyone else sees nothing.
+  const canTurnOnShare = share.loaded && !share.on && permissions.includes(PERMISSIONS.MANAGE_COMPANY_PROFILE)
+  const [turningOnShare, setTurningOnShare] = useState(false)
   // Ticked products are shared from the branch being worked at (§9.6), never from "All branches".
   const canSharePicked = canShare && branch?.working != null && !branch.isAll
   const groupSettings = useGroupSettings(permissions.includes(PERMISSIONS.MANAGE_PRODUCTS))
@@ -674,6 +678,7 @@ export function ProductListPage() {
     onCountStock: canCount ? () => navigate('/app/products/count') : undefined,
     onPriceSheet: showsSellingPrice && canChangePrices ? () => navigate('/app/products/prices') : undefined,
     onSharedLinks: canShare ? () => setSharedLinksOpen(true) : undefined,
+    onShareOff: canTurnOnShare ? () => setTurningOnShare(true) : undefined,
     onRecordSale: recordsSales && canStockOut ? () => navigate('/app/sell') : undefined,
     onExport: () => void handleExport(),
     onSkuSettings: () => navigate('/app/products/sku-settings'),
@@ -958,6 +963,17 @@ export function ProductListPage() {
       {stockActions.sheet}
       {moveSheet.sheet}
       {givenOpen && <ReceivedSheet onClose={() => setGivenOpen(false)} />}
+      {turningOnShare && (
+        <TurnOnShareSheet
+          onClose={() => setTurningOnShare(false)}
+          onTurnedOn={() => {
+            setTurningOnShare(false)
+            void share.refetch()
+            // Straight on to sharing, for someone who may share.
+            if (permissions.includes(PERMISSIONS.SHARE_PRODUCTS)) setSharedLinksOpen(true)
+          }}
+        />
+      )}
       {sharedLinksOpen && (
         <SharedLinksSheet
           companyName={client?.name ?? ''}
