@@ -67,6 +67,38 @@ function isStockStatusFilter(value: string | null): value is StockStatusFilter {
 }
 
 const PAGE_SIZE = 20
+/** Seen the phone's "press and hold" tip (§9.9): shown once per phone. */
+const HOLD_TIP_KEY = 'pp.inventory.holdTipSeen'
+
+/**
+ * A phone's "Select all" while selecting (§9.9): the laptop's top box, as a line above the cards. Nothing ticked: ticks
+ * the whole list as searched and filtered. Anything ticked: clears every tick, wherever it is.
+ */
+function SelectAllLine({ count, total, onToggle }: { count: number; total: number; onToggle: (all: boolean) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const all = count > 0 && count >= total
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = count > 0 && !all
+  }, [count, all])
+  const words = count === 0 ? `Select all ${total.toLocaleString()}` : all ? `All ${count.toLocaleString()} ticked · Clear all` : `Clear all ${count.toLocaleString()} ticked`
+  return (
+    <label
+      className={`flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-medium md:hidden ${
+        count > 0 ? 'border-primary-200 bg-primary-50 text-primary-800' : 'border-neutral-200 bg-white text-neutral-900'
+      }`}
+    >
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={all}
+        onChange={() => onToggle(count === 0)}
+        className="h-4 w-4 rounded-sm border-neutral-300 accent-primary-600"
+      />
+      <span className="flex-1">{words}</span>
+      {count === 0 && <span className="text-xs font-normal text-neutral-500">follows your search</span>}
+    </label>
+  )
+}
 /**
  * The top box ticks at most this many: enough for a whole category or search, and few enough that the next screen
  * (Stock in takes the products in its address) and a shared link stay workable.
@@ -218,14 +250,27 @@ export function ProductListPage() {
   }, [searchParams, setSearchParams, share.loaded, canShare])
   /** Phone selection (long press) is a mode; the desktop table's checkboxes are always there. */
   const [selecting, setSelecting] = useState(() => readTicks(ticksKey).ids.length > 0)
+  /** Started from ⋯ › Select products (§9.9): chosen, so it waits for taps with nothing ticked, until Clear. */
+  const [chosenSelecting, setChosenSelecting] = useState(false)
   useEffect(() => {
     writeTicks(ticksKey, selectedIds, tickedNames)
-    // Unticking the last one ends selecting, the same as Clear.
+    // Unticking the last one ends selecting started by press and hold, the same as Clear.
     if (selectedIds.length === 0) {
-      setSelecting(false)
+      if (!chosenSelecting) setSelecting(false)
       setShowingTicked(false)
     }
-  }, [ticksKey, selectedIds, tickedNames])
+  }, [ticksKey, selectedIds, tickedNames, chosenSelecting])
+  /** The phone's one-time tip about press and hold (§9.9), until ✕ or the first time they select. */
+  const [holdTipSeen, setHoldTipSeen] = useState(() => localStorage.getItem(HOLD_TIP_KEY) === '1')
+  function seeHoldTip() {
+    localStorage.setItem(HOLD_TIP_KEY, '1')
+    setHoldTipSeen(true)
+  }
+  function startSelecting() {
+    setSelecting(true)
+    setChosenSelecting(true)
+    seeHoldTip()
+  }
   const searchRef = useRef<HTMLInputElement>(null)
 
   /**
@@ -414,6 +459,7 @@ export function ProductListPage() {
         onToggle: (id) => toggleSelected(id, !selectedIds.includes(id)),
         onStart: (id) => {
           setSelecting(true)
+          seeHoldTip()
           if (!selectedIds.includes(id)) toggleSelected(id, true)
         },
       }
@@ -466,6 +512,7 @@ export function ProductListPage() {
   function clearTicks() {
     setSelectedIds([])
     setTickedNames({})
+    setChosenSelecting(false)
     setSelecting(false)
     setShowingTicked(false)
   }
@@ -473,7 +520,9 @@ export function ProductListPage() {
   /** The top box: every product in the list (to a limit), not only the rows drawn; or clear every tick. */
   async function toggleAllInList(selected: boolean) {
     if (!selected) {
-      clearTicks()
+      // Unticks everything; selecting started from ⋯ › Select products stays open for new taps (§9.9).
+      setSelectedIds([])
+      setTickedNames({})
       return
     }
     try {
@@ -577,6 +626,7 @@ export function ProductListPage() {
   const onlyInactiveExist = activeViewIsEmpty && catalogHasInactive === true
 
   const barProps: InventoryBarProps = {
+    onSelectProducts: canSelect && !selecting ? startSelecting : undefined,
     search,
     onSearchChange: setSearch,
     statusFilter,
@@ -719,6 +769,19 @@ export function ProductListPage() {
 
       {/* Hidden, not taken away, while only the ticked show: the search, page and scroll are where they were. */}
       <div hidden={showingTicked && selectedIds.length > 0} className="flex flex-col gap-4">
+      {canSelect && !selecting && !holdTipSeen && listTotal > 0 && (
+        <div role="note" className="flex items-start gap-3 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2.5 text-sm text-primary-900 md:hidden">
+          <p className="flex-1">
+            <span className="font-semibold">Tip:</span> press and hold a product to select it. Or use ⋯ › Select products.
+          </p>
+          <button type="button" onClick={seeHoldTip} aria-label="Close the tip" className="-m-1 rounded p-1 text-primary-700 hover:bg-primary-100">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {canSelect && selecting && listTotal > 0 && (
+        <SelectAllLine count={selectedIds.length} total={listTotal} onToggle={(all) => void toggleAllInList(all)} />
+      )}
       {onDevice && (
         <OnDeviceList
           list={catalogList}

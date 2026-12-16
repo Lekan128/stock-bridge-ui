@@ -76,7 +76,17 @@ export function InventoryActionBar(props: InventoryActionBarProps) {
       role="region"
       aria-label={selecting ? 'Selected products' : 'Inventory actions'}
     >
-      {selecting ? (
+      {selecting && selectedCount === 0 ? (
+        // Started from ⋯ › Select products: nothing ticked yet, so nothing to do but tick (§9.9).
+        <>
+          <p className="min-w-0 flex-1 text-sm text-neutral-600" aria-live="polite">
+            Tap products to tick them
+          </p>
+          <Button variant="secondary" onClick={onDoneSelecting}>
+            Clear
+          </Button>
+        </>
+      ) : selecting ? (
         <>
           {onToggleShowSelected ? (
             <button

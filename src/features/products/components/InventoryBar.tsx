@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, useState } from 'react'
-import { ArrowLeftRight, ClipboardCheck, Download, MessageSquarePlus, Plus, Search, Settings, Share2, ShoppingBag, SlidersHorizontal, Tags, Truck, Undo2, Upload, Zap, Banknote } from 'lucide-react'
+import { ArrowLeftRight, Banknote, ClipboardCheck, Download, ListChecks, MessageSquarePlus, Plus, Search, Settings, Share2, ShoppingBag, SlidersHorizontal, Tags, Truck, Undo2, Upload, Zap } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { OverflowMenu, type OverflowMenuItem } from '@/components/OverflowMenu'
@@ -56,6 +56,8 @@ export interface InventoryBarProps {
   onPriceSheet?: () => void
   /** Shared links (GADGET_SELLERS_PLAN.md §9.5): with Share products on, for whoever may share. */
   onSharedLinks?: () => void
+  /** "Select products" (§9.9): a phone's visible way into ticking, besides press and hold; first in its ⋯. */
+  onSelectProducts?: () => void
   /** How the Move button reads for this person (Part 5): "Ask for stock" for a cook, "Move stock" otherwise. */
   moveLabel?: { label: string; short: string }
   /**
@@ -95,6 +97,9 @@ const STATUS_OPTIONS: { value: ProductStatusFilter; label: string }[] = [
 function inventoryMenuItems(props: InventoryBarProps, compact: boolean): OverflowMenuItem[] {
   const icon = 'h-4 w-4 text-neutral-500'
   return [
+    ...(props.onSelectProducts && compact
+      ? [{ label: 'Select products', icon: <ListChecks className={icon} aria-hidden="true" />, onSelect: props.onSelectProducts }]
+      : []),
     ...(props.onQuickMode
       ? [{ label: 'Quick mode', icon: <Zap className={icon} aria-hidden="true" />, onSelect: props.onQuickMode }]
       : []),
