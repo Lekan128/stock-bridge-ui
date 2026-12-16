@@ -115,6 +115,8 @@ export interface Product {
   /** Its group (V119): the same product in other sizes or colours. Absent when on its own (`== null`). */
   groupId?: string | null
   groupName?: string | null
+  /** "Show on shared catalogue" (V120): false keeps it off the branch's catalogue link. */
+  onCatalogue?: boolean
   active: boolean
   isLowStock: boolean
   createdAt: string
@@ -333,6 +335,8 @@ export interface ProductFormPayload {
   categoryId?: string
   /** Its group (V119). On update, absent leaves it; taking it out of its group takes `clearGroup`. */
   groupId?: string
+  /** "Show on shared catalogue" (V120). Absent: on when made, left as it is on update. */
+  onCatalogue?: boolean
 }
 
 export type UnitOfMeasureCategory = 'COUNT' | 'WEIGHT' | 'VOLUME' | 'LENGTH'

@@ -14,6 +14,7 @@ import { companyCategoriesApi } from '@/features/products/categories/api'
 import { productsApi } from '@/features/products/api/productsApi'
 import { productGroupsApi } from '@/features/products/groups/api'
 import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
+import { ShareProductsLine } from '@/features/share/ShareProductsLine'
 import { renderSku } from '@/features/products/skuPattern'
 import type { ProductSkuSettings } from '@/features/products/types'
 import { chargeLabel } from '@/features/selling/charges'
@@ -172,6 +173,7 @@ export function SettingsPage() {
             />
             <AutomaticSkusLine canChange={canProducts} />
             <GroupsLine canChange={canChange} />
+            <ShareProductsLine canChange={canChange} sells={sells} multi={isMultiBranch} />
           </SettingsGroup>
         </div>
 

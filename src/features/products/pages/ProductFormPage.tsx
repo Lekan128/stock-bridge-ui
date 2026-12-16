@@ -40,6 +40,8 @@ import { useToast } from '@/components/useToast'
 import { productsApi } from '@/features/products/api/productsApi'
 import { CategoryField } from '@/features/products/categories/CategoryField'
 import { GroupField } from '@/features/products/groups/GroupField'
+import { useShareSettings } from '@/features/share/useShareSettings'
+import { Switch } from '@/components/Switch'
 import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import type { CompanyCategory } from '@/features/products/categories/types'
 import { useCompanyCategories } from '@/features/products/categories/useCompanyCategories'
@@ -413,6 +415,9 @@ export function ProductFormPage() {
   const { on: groupsOn } = useGroupSettings(canViewCategories)
   const { groups, loading: loadingGroups, upsert: addGroup } = useProductGroups(groupsOn && canViewCategories)
   const [groupId, setGroupId] = useState('')
+  // "Show on shared catalogue" (V120, GADGET_SELLERS_PLAN.md §9.6): only while Share products is on.
+  const { on: sharingOn } = useShareSettings(canManageProducts)
+  const [onCatalogue, setOnCatalogue] = useState(true)
   // `options` (the whole fetched list) as well as the two role-filtered slices: §9.1's quantity
   // fields are counted in the product's PACK, and building that pack as a `UnitOption` needs to
   // resolve a PACKAGING-role code against the same list the stock unit is resolved against.
@@ -533,6 +538,7 @@ export function ProductFormPage() {
     setRoughCost(product.estimatedCost != null ? String(product.estimatedCost) : '')
     setProductBranches({ all: product.forAllBranches !== false, ids: product.forBranchIds ?? [] })
     setGroupId(product.groupId ?? '')
+    setOnCatalogue(product.onCatalogue !== false)
     if (copying) {
       setBranchesTouched(true)
       setMadeHereChoice(product.madeHere === true)
@@ -1062,7 +1068,10 @@ export function ProductFormPage() {
       // The copied product's photo, unless another was picked or it was taken off.
       const copiedPhoto = likeId && !imageFile && !removeImage && likeProduct?.imageUrl ? { photoFromProductId: likeId } : {}
       // Its group: set on a new one; on an edit, changed or taken out, and left alone while Groups is off.
-      const groupFields = !groupsOn ? {} : groupId ? { groupId } : isEdit && product?.groupId != null ? { clearGroup: true } : {}
+      const groupFields = {
+        ...(!groupsOn ? {} : groupId ? { groupId } : isEdit && product?.groupId != null ? { clearGroup: true } : {}),
+        ...(sharingOn ? { onCatalogue } : {}),
+      }
       if ('problem' in links) {
         setSectionProblem({ step: 'suppliers', message: links.problem })
         setStep('suppliers')
@@ -1821,6 +1830,19 @@ export function ProductFormPage() {
             if (sectionProblem?.step === 'basics') setSectionProblem(null)
           }}
         />
+        {sharingOn && canManageProducts && (
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p id="on-catalogue-label" className="text-sm font-medium text-neutral-900">
+                Show on shared catalogue
+              </p>
+              <p className="text-sm text-neutral-600">
+                Off keeps it off the link customers open. You can still pick it to share on purpose.
+              </p>
+            </div>
+            <Switch checked={onCatalogue} onChange={setOnCatalogue} label="Show on shared catalogue" labelledBy="on-catalogue-label" />
+          </div>
+        )}
         </FormSection>
 
         {/* ------------------------------------------------- How you count and pack this product */}

@@ -13,6 +13,8 @@ import { BranchLevelDialog } from '@/features/branches/BranchLevelDialog'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
+import { SharedLinksSheet } from '@/features/share/SharedLinksSheet'
+import { useShareSettings } from '@/features/share/useShareSettings'
 import { Button } from '@/components/Button'
 import { ErrorState } from '@/components/ErrorState'
 import { Pagination } from '@/components/Pagination'
@@ -117,7 +119,7 @@ function readListState(params: URLSearchParams): ListState {
 }
 
 export function ProductListPage() {
-  const { user } = useAuth()
+  const { user, client } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const permissions = user?.type === 'tenant' ? user.permissions : []
@@ -188,6 +190,18 @@ export function ProductListPage() {
   const [tickedNames, setTickedNames] = useState<Record<string, string>>(() => readTicks(ticksKey).names)
   const [showingTicked, setShowingTicked] = useState(false)
   const [addProductOpen, setAddProductOpen] = useState(false)
+  // Share products (GADGET_SELLERS_PLAN.md §9): ⋯ › Shared links, with the switch on and SHARE_PRODUCTS. Search
+  // opens it with ?open=shared-links.
+  const share = useShareSettings()
+  const canShare = share.on && permissions.includes(PERMISSIONS.SHARE_PRODUCTS)
+  const [sharedLinksOpen, setSharedLinksOpen] = useState(false)
+  useEffect(() => {
+    if (searchParams.get('open') !== 'shared-links' || !share.loaded) return
+    if (canShare) setSharedLinksOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('open')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams, share.loaded, canShare])
   /** Phone selection (long press) is a mode; the desktop table's checkboxes are always there. */
   const [selecting, setSelecting] = useState(() => readTicks(ticksKey).ids.length > 0)
   useEffect(() => {
@@ -582,6 +596,7 @@ export function ProductListPage() {
     // A list to count down, not a button on every row (owner, 2026-11-10).
     onCountStock: canCount ? () => navigate('/app/products/count') : undefined,
     onPriceSheet: showsSellingPrice && canChangePrices ? () => navigate('/app/products/prices') : undefined,
+    onSharedLinks: canShare ? () => setSharedLinksOpen(true) : undefined,
     onRecordSale: recordsSales && canStockOut ? () => navigate('/app/sell') : undefined,
     onExport: () => void handleExport(),
     onSkuSettings: () => navigate('/app/products/sku-settings'),
@@ -847,6 +862,16 @@ export function ProductListPage() {
       {stockActions.sheet}
       {moveSheet.sheet}
       {givenOpen && <ReceivedSheet onClose={() => setGivenOpen(false)} />}
+      {sharedLinksOpen && (
+        <SharedLinksSheet
+          companyName={client?.name ?? ''}
+          branchId={branch && !branch.isAll && branch.working ? branch.working.id : null}
+          multi={branch?.isMultiBranch ?? false}
+          sells={recordsSales}
+          canChangeSettings={permissions.includes(PERMISSIONS.MANAGE_COMPANY_PROFILE)}
+          onClose={() => setSharedLinksOpen(false)}
+        />
+      )}
 
       {settingLevel && levelBranch && (
         <BranchLevelDialog

@@ -252,6 +252,107 @@ await check('groups page: rename, move to another group in a sheet (the old one 
   assert(after.id === phone.id && after.groupId == null, 'product gone or still grouped')
 })
 
+// ------------------------------------------------------------------------------------------ 8
+// Share products (§9): a selling company, its main branch's catalogue link.
+await api('/api/company/selling', { token, method: 'PUT', body: { sellsStock: true } })
+// It was added before the company recorded sales, so it has no selling price yet.
+await api('/api/prices', { token, method: 'PUT', body: { cells: [{ productId: phone.id, price: 650000 }] } })
+const hidden = await createProduct('Spare screen', { unitPrice: 40000 })
+await api(`/api/products/${hidden.id}/stock/stock-in`, { token, method: 'POST', body: { quantity: 3 } })
+let linkName = ''
+
+await check('share: off for a new company; Settings turns it on; the link name refuses the Business ID, then takes a new one', async () => {
+  assert((await api('/api/share/settings', { token })).json.on === false, 'sharing started on')
+  await page.goto(`${UI}/app/settings`)
+  await page.locator('#share-products').scrollIntoViewIfNeeded()
+  await page.getByRole('switch', { name: /Share products/ }).click()
+  await page.getByText('Share products on:').waitFor()
+  await page.getByRole('button', { name: /catalogue link$/ }).first().click()
+  const sheet = page.getByRole('dialog', { name: /catalogue link/ })
+  await sheet.waitFor()
+  const businessId = (await api('/api/me', { token })).json.clientIdentifier
+  await sheet.getByLabel('Link name').fill(businessId.replace(/-/g, ''))
+  await sheet.getByRole('button', { name: 'Save name' }).click()
+  await sheet.getByText('Not available').waitFor()
+  linkName = `shop-${owner.unique}`
+  await sheet.getByLabel('Link name').fill(linkName)
+  await sheet.getByRole('button', { name: 'Save name' }).click()
+  await page.getByText('Link name changed.').waitFor()
+  await sheet.getByLabel('WhatsApp number customers message').fill('0803 123 4567')
+  await sheet.getByRole('button', { name: 'Save number' }).click()
+  await page.getByText('WhatsApp number saved.').waitFor()
+  await page.screenshot({ path: SHOTS + '8-link-sheet.png' })
+  const link = (await api('/api/share/settings', { token })).json.links[0]
+  assert(link.name === linkName, `name ${link.name}`)
+})
+
+// ------------------------------------------------------------------------------------------ 9
+await check('share: "Show on shared catalogue" off on a product keeps it off the link', async () => {
+  await page.goto(`${UI}/app/products/${hidden.id}/edit`)
+  const toggle = page.getByRole('switch', { name: 'Show on shared catalogue' })
+  await toggle.waitFor()
+  assert((await toggle.getAttribute('aria-checked')) === 'true', 'not on to start')
+  await toggle.click()
+  await page.getByRole('button', { name: /^Save/ }).first().click()
+  await page.waitForURL(new RegExp(`/app/products/${hidden.id}$`))
+  assert((await api(`/api/products/${hidden.id}`, { token })).json.onCatalogue === false, 'still on')
+})
+
+// ------------------------------------------------------------------------------------------ 10
+await check('share: Inventory ⋯ › Shared links shares the catalogue; Search finds it', async () => {
+  await page.goto(`${UI}/app/products`)
+  await page.getByRole('button', { name: 'More inventory actions' }).first().click()
+  await page.getByRole('menuitem', { name: 'Shared links' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Shared links' })
+  await sheet.getByText(`/s/${linkName}`).waitFor()
+  await page.screenshot({ path: SHOTS + '10-shared-links.png' })
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await page.goto(`${UI}/app/search?q=shared%20links`)
+  await page.locator('[data-search-hit="Shared links"]').click()
+  await page.getByRole('dialog', { name: 'Shared links' }).waitFor()
+})
+
+// ------------------------------------------------------------------------------------------ 11
+await check('share: a customer (no account, on a phone) sees prices and In stock, ticks, and asks in one WhatsApp message', async () => {
+  const customer = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const shop = await customer.newPage()
+  await shop.goto(`${UI}/s/${linkName}`)
+  const card = shop.getByRole('article', { name: 'Phone 13 128GB Black' })
+  await card.waitFor()
+  await card.getByText('In stock').waitFor()
+  await card.getByText('₦650,000').waitFor()
+  assert((await shop.getByRole('article', { name: 'Spare screen' }).count()) === 0, 'hidden product shown')
+  await card.getByRole('checkbox').check()
+  const ask = shop.getByRole('link', { name: 'Ask about 1 on WhatsApp' })
+  const href = decodeURIComponent((await ask.getAttribute('href')) ?? '')
+  assert(href.startsWith('https://wa.me/2348031234567?text='), href)
+  assert(href.includes('Phone 13 128GB Black (₦650,000)') && href.includes(`/s/${linkName}`), href)
+  await shop.screenshot({ path: SHOTS + '11-customer.png' })
+  // A name that isn't a link.
+  await shop.goto(`${UI}/s/nobody-${owner.unique}`)
+  await shop.getByText("This link isn't working").waitFor()
+  await customer.close()
+})
+
+// ------------------------------------------------------------------------------------------ 12
+await check('share: a group shows on one card, each option by what differs ("128GB Black", "256GB Blue")', async () => {
+  const group = (await api('/api/product-groups', { token, method: 'POST', body: { name: 'Phone 13' } })).json
+  const form = new FormData()
+  form.append('product', new Blob([JSON.stringify({ groupId: group.id })], { type: 'application/json' }))
+  await api(`/api/products/${phone.id}`, { token, method: 'PUT', body: form })
+  const blue = await createProduct('Phone 13 256GB Blue', { unitPrice: 720000, groupId: group.id })
+  await api(`/api/products/${blue.id}/stock/stock-in`, { token, method: 'POST', body: { quantity: 1 } })
+  const customer = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const shop = await customer.newPage()
+  await shop.goto(`${UI}/s/${linkName}`)
+  const card = shop.getByRole('article', { name: 'Phone 13' })
+  await card.getByText('128GB Black', { exact: true }).waitFor()
+  await card.getByText('256GB Blue', { exact: true }).waitFor()
+  await card.getByText('₦720,000').waitFor()
+  await shop.screenshot({ path: SHOTS + '12-group-card.png' })
+  await customer.close()
+})
+
 await browser.close()
 const failed = results.filter((r) => r[0] === 'FAIL')
 console.log(`\n${results.length - failed.length}/${results.length} passed`)

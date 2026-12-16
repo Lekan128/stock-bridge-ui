@@ -41,6 +41,12 @@ export const SETTING_LINES = {
     group: 'Stock',
     words: ['variants', 'variations', 'sizes', 'colours', 'colors', 'options', 'group'],
   },
+  'share-products': {
+    name: 'Share products',
+    help: 'A link to your products that customers open without an account, with or without prices. They tick what they want and ask you on WhatsApp in one message.',
+    group: 'Stock',
+    words: ['share', 'catalogue', 'catalog', 'price list', 'shared links', 'link name', 'change link', 'whatsapp', 'hide from catalogue', 'shop link', 'storefront'],
+  },
   'stock-counts': {
     name: 'Stock counts',
     help: 'Your stock-take: count what’s on the shelf. The app’s figure is corrected to match, and the difference goes into the history.',

@@ -207,6 +207,11 @@ const PurchaseOrderPage = lazy(() =>
 )
 // The page a supplier opens from the link in an email or WhatsApp message - no account, no
 // workspace. Lazy: nobody reaches it as a cold first paint of the app.
+const PublicCataloguePage = lazy(() =>
+  import('@/features/share/PublicCataloguePage').then((m) => ({
+    default: m.PublicCataloguePage,
+  })),
+)
 const PublicPurchaseOrderPage = lazy(() =>
   import('@/features/publicOrder/PublicPurchaseOrderPage').then((m) => ({
     default: m.PublicPurchaseOrderPage,
@@ -646,6 +651,8 @@ export function AppRoutes() {
           signing out of a real company). /demo is the "Watch it work" video page. */}
         <Route path="/try" element={<TryDemoPage />} />
         <Route path="/o/:token" element={<PublicPurchaseOrderPage />} />
+        {/* A shop's catalogue link (GADGET_SELLERS_PLAN.md §9): no account, the name finds one branch's products. */}
+        <Route path="/s/:name" element={<PublicCataloguePage />} />
         <Route path="/q/:token" element={<PublicPriceRequestPage />} />
 
         {/* ------------------------------------------------------- Legacy workspace paths → /app */}

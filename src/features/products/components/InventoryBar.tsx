@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useId, useRef, useState } from 'react'
-import { ArrowLeftRight, ClipboardCheck, Download, MessageSquarePlus, Plus, Search, Settings, ShoppingBag, SlidersHorizontal, Tags, Truck, Undo2, Upload, Zap, Banknote } from 'lucide-react'
+import { ArrowLeftRight, ClipboardCheck, Download, MessageSquarePlus, Plus, Search, Settings, Share2, ShoppingBag, SlidersHorizontal, Tags, Truck, Undo2, Upload, Zap, Banknote } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { OverflowMenu, type OverflowMenuItem } from '@/components/OverflowMenu'
@@ -54,6 +54,8 @@ export interface InventoryBarProps {
   onCountStock?: () => void
   /** The price sheet (V107, BRANCH_PRICES_PLAN.md §10): for people who change selling prices, where products have them. */
   onPriceSheet?: () => void
+  /** Shared links (GADGET_SELLERS_PLAN.md §9.5): with Share products on, for whoever may share. */
+  onSharedLinks?: () => void
   /** How the Move button reads for this person (Part 5): "Ask for stock" for a cook, "Move stock" otherwise. */
   moveLabel?: { label: string; short: string }
   /**
@@ -115,6 +117,9 @@ function inventoryMenuItems(props: InventoryBarProps, compact: boolean): Overflo
       : []),
     ...(props.onPriceSheet
       ? [{ label: 'Price sheet', icon: <Banknote className={icon} aria-hidden="true" />, onSelect: props.onPriceSheet }]
+      : []),
+    ...(props.onSharedLinks
+      ? [{ label: 'Shared links', icon: <Share2 className={icon} aria-hidden="true" />, onSelect: props.onSharedLinks }]
       : []),
     ...(props.onGiveBack
       ? [{ label: 'Give back or report', icon: <Undo2 className={icon} aria-hidden="true" />, onSelect: props.onGiveBack }]
