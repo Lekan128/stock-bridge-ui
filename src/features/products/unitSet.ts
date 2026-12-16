@@ -603,6 +603,25 @@ export function fromBaseQuantity(baseQuantity: number, option: UnitOption): numb
  *     no reader.
  * @returns null when the text is blank or unreadable. Both mean "say nothing yet", never a guess.
  */
+/**
+ * Just an amount, in the stock unit already chosen: "50", "1,5", "12 x 750" (also ×, * and ·). The product form's
+ * Contains takes this now that the unit is picked above it (owner, 2026-12-16: typing the unit again was easy to
+ * forget). Null for anything else, which `parsePackContents` then reads as before ("50 kg", "12 x 750 ml").
+ */
+export function parsePackAmount(raw: string | null | undefined): number | null {
+  const match = /^\s*(\d+(?:[.,]\d+)?)\s*(?:[x×·*]\s*(\d+(?:[.,]\d+)?))?\s*$/i.exec(raw ?? '')
+  if (!match) return null
+  const first = Number(match[1].replace(',', '.'))
+  const size = match[2] == null ? first : first * Number(match[2].replace(',', '.'))
+  return Number.isFinite(size) && size > 0 ? size : null
+}
+
+/** The amount part of "12 x 750 ml" ("12 x 750"), to leave in the box once the unit has gone to the picker. */
+export function packAmountPart(raw: string): string | null {
+  const match = /^\s*(\d+(?:[.,]\d+)?(?:\s*[x×·*]\s*\d+(?:[.,]\d+)?)?)\s*\S/i.exec(raw)
+  return match ? match[1].trim() : null
+}
+
 export function parsePackContents(
   raw: string | null | undefined,
   units: { code: string; label: string; symbol?: string | null }[],

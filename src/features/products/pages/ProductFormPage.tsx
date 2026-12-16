@@ -83,6 +83,8 @@ import {
   convertsCleanly,
   defaultUnitOption,
   fromBaseQuantity,
+  packAmountPart,
+  parsePackAmount,
   parsePackContents,
   productsOwnUnits,
   resolveUnitSymbol,
@@ -527,14 +529,8 @@ export function ProductFormPage() {
     // seeded here from the same product the form is reset from. `packContentsText` renders the
     // stored pair back into the one string the user typed — "50 kg" — never the "12 x 750" form,
     // because only the product of those factors is stored.
-    const seededUnit = product.unitOfMeasure ? resolveUnitSymbol(product.unitOfMeasure, baseOptions) : null
-    setContainsText(
-      seededUnit == null
-        ? ''
-        : product.packagingSize == null
-          ? seededUnit
-          : `${product.packagingSize} ${seededUnit}`,
-    )
+    // Just the amount: the unit is the Stock unit picker's, shown at the end of the box (owner, 2026-12-16).
+    setContainsText(product.packagingUnit && product.packagingSize != null ? String(product.packagingSize) : '')
     setRoughCost(product.estimatedCost != null ? String(product.estimatedCost) : '')
     setProductBranches({ all: product.forAllBranches !== false, ids: product.forBranchIds ?? [] })
     setGroupId(product.groupId ?? '')
@@ -608,6 +604,8 @@ export function ProductFormPage() {
     ? (packagingOptions.find((option) => option.code === watchedPackCode)?.label ?? watchedPackCode)
     : null
   const unitsPerPackNumber = watchedUnitsPerPack ? Number(watchedUnitsPerPack) : null
+  /** "bag", for "One bag contains". */
+  const packNoun = packLabel ? (/^[A-Z][a-z]/.test(packLabel) ? packLabel.charAt(0).toLowerCase() + packLabel.slice(1) : packLabel) : null
   const packHint = unitsPerPackHint(unitsPerPackNumber, stockUnitLabel, packLabel)
   // PACK_ENTRY_REDESIGN.md §6.3 — reads the LIVE stock unit, so the echo re-states itself the
   // moment the picker changes: the point is to be true of the product being edited right now,
@@ -733,7 +731,13 @@ export function ProductFormPage() {
   }
 
   const [containsError, setContainsError] = useState<string | null>(null)
+  const packRegister = register('packagingUnit')
 
+  /**
+   * Contains, with a pack chosen. The unit is the Stock unit picked above (owner, 2026-12-16: choosing Piece and then
+   * typing "piece" again was easy to forget, even in a demo), so "50" or "12 x 750" is enough. A unit typed anyway
+   * ("50 kg", "12 x 750 ml", as the spreadsheet takes it) still works and sets the picker, unless stock has moved.
+   */
   const onContainsChange = (next: string) => {
     typedSomething.current = true
     setContainsText(next)
@@ -742,17 +746,40 @@ export function ProductFormPage() {
       setValue('packagingSize', '', { shouldDirty: true })
       return
     }
+    const amount = parsePackAmount(next)
+    if (amount != null) {
+      if (!watchedStockUnitCode) {
+        setContainsError('Choose the stock unit above first.')
+        return
+      }
+      setContainsError(null)
+      setValue('packagingSize', String(amount), { shouldDirty: true })
+      return
+    }
     const parsed = parsePackContents(next, baseOptions)
-    if (!parsed) {
-      setContainsError('Write what is inside one of them with its unit — “50 kg”, or “12 x 750 ml”.')
+    if (!parsed || parsed.packSize == null) {
+      setContainsError(containsHelp)
+      return
+    }
+    if (stockUnitLocked && parsed.unitCode !== watchedStockUnitCode) {
+      setContainsError(`This product is counted in ${stockUnitLabel ?? 'its stock unit'}. Type the amount in ${stockUnitLabel ?? 'that unit'}.`)
       return
     }
     setContainsError(null)
     if (!stockUnitLocked) setValue('unitOfMeasure', parsed.unitCode, { shouldDirty: true })
-    setValue('packagingSize', parsed.packSize == null ? '' : String(parsed.packSize), {
-      shouldDirty: true,
-    })
+    setValue('packagingSize', String(parsed.packSize), { shouldDirty: true })
   }
+
+  /** Once the unit typed has gone to the picker, the box keeps just the amount, so it never reads "50 kg kg". */
+  const onContainsBlur = () => {
+    if (containsError || parsePackAmount(containsText) != null) return
+    const amount = packAmountPart(containsText)
+    if (amount) setContainsText(amount)
+  }
+
+  const containsHelp = `How much is in one ${packNoun ?? 'pack'}, like “50”. Smaller ones inside? “12 x 4” means 12 of 4${
+    stockUnitLabel ? ` ${stockUnitLabel}` : ''
+  } each.`
 
   /**
    * The unit every quantity on this form is counted in — `UNIT_UX_CONTRACT.md` §9.1.
@@ -1994,7 +2021,16 @@ export function ProductFormPage() {
                 <select
                   id="packagingUnit"
                   className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
-                  {...register('packagingUnit')}
+                  {...packRegister}
+                  onChange={(event) => {
+                    void packRegister.onChange(event)
+                    // Sold loose: nothing to contain, so no amount is kept for a pack that isn't there.
+                    if (!event.target.value) {
+                      setContainsText('')
+                      setContainsError(null)
+                      setValue('packagingSize', '', { shouldDirty: true })
+                    }
+                  }}
                 >
                   <option value="">None — sold loose</option>
                   {packagingOptions.map((option) => (
@@ -2019,20 +2055,22 @@ export function ProductFormPage() {
                   This input is the single source of truth. It writes `unitOfMeasure` and
                   `packagingSize` through setValue, and the picker above is the read-back — so the
                   two can never disagree, which is what a second editable control would risk. */}
-              <TextField
-                id="product-contains"
-                label={UNIT_COPY.CONTAINS}
-                placeholder="50 kg"
-                hint={
-                  containsError ??
-                  (echoLines.length > 0
-                    ? echoLines[0]
-                    : 'What is inside one of them, with the unit — “50 kg”, or “12 x 750 ml”.')
-                }
-                error={containsError ?? errors.packagingSize?.message}
-                value={containsText}
-                onChange={(event) => onContainsChange(event.target.value)}
-              />
+              {/* Only with a pack: sold loose, there is nothing to contain, and the summary below already says what
+                  stock is counted in. The unit is the Stock unit's, shown at the end of the box. */}
+              {watchedPackCode ? (
+                <TextField
+                  id="product-contains"
+                  label={packNoun ? `One ${packNoun} contains` : UNIT_COPY.CONTAINS}
+                  placeholder="50"
+                  inputMode="decimal"
+                  suffix={stockUnitLabel ?? undefined}
+                  hint={containsHelp}
+                  error={containsError ?? errors.packagingSize?.message}
+                  value={containsText}
+                  onChange={(event) => onContainsChange(event.target.value)}
+                  onBlur={onContainsBlur}
+                />
+              ) : null}
             </div>
 
             {/* The one-line live summary — plan §6.1. This sentence is the entire mental model,

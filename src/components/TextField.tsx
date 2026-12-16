@@ -8,6 +8,8 @@ export interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   hideLabel?: boolean
   /** Says "Required" beside the label (owner, 2026-11-10): what must be filled is clear before anything is typed. */
   requiredMark?: boolean
+  /** A word shown at the end of the box, like the unit after an amount ("50 kg"). Read out with the field's hint. */
+  suffix?: string
 }
 
 /**
@@ -24,7 +26,7 @@ export function RequiredTag() {
 }
 
 export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
-  { label, error, hint, hideLabel = false, requiredMark = false, id, name, className = '', ...props },
+  { label, error, hint, hideLabel = false, requiredMark = false, suffix, id, name, className = '', ...props },
   ref,
 ) {
   const inputId = id ?? name
@@ -46,6 +48,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           {label}
         </label>
       )}
+      <div className={suffix ? 'relative' : undefined}>
       <input
         ref={ref}
         id={inputId}
@@ -61,9 +64,15 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           error
             ? 'border-danger-300 focus:border-danger-500 focus:ring-danger-100'
             : 'border-neutral-200 focus:border-primary-500 focus:ring-primary-100'
-        } ${className}`}
+        } ${suffix ? 'pr-16' : ''} ${className}`}
         {...props}
       />
+      {suffix && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-neutral-500">
+          {suffix}
+        </span>
+      )}
+      </div>
       {hint && !error && (
         <p id={hintId} className="mt-1.5 text-xs text-neutral-500">
           {hint}
