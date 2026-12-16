@@ -6,7 +6,8 @@ import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/useToast'
 import { productsApi } from '@/features/products/api/productsApi'
 import type { LinkDays, SharedLinkItem } from '@/features/share/types'
-import { draftItems, type LinkDraft } from '@/features/share/linkDraft'
+import { draftItems, grouped, tidyTyped, type LinkDraft } from '@/features/share/linkDraft'
+import { shareApi } from '@/features/share/api'
 import { perUnit } from '@/features/share/catalogueText'
 import { formatMoneyWhole } from '@/utils/money'
 
@@ -78,9 +79,12 @@ export function LinkForm({
                     <input
                       inputMode="decimal"
                       value={item.typed}
-                      placeholder={item.todayPrice != null ? String(item.todayPrice) : 'Price'}
+                      placeholder={item.todayPrice != null ? grouped(item.todayPrice) : 'No price yet'}
                       onChange={(event) =>
                         set({ items: draft.items.map((each, i) => (i === index ? { ...each, typed: event.target.value } : each)) })
+                      }
+                      onBlur={() =>
+                        set({ items: draft.items.map((each, i) => (i === index ? { ...each, typed: tidyTyped(each.typed) } : each)) })
                       }
                       className="w-28 rounded-md border border-neutral-200 px-2 py-1.5 text-right text-sm text-neutral-900 tabular-nums focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
                     />
@@ -182,7 +186,13 @@ function AddProducts({ branchId, have, onAdd }: { branchId: string; have: string
           <li key={product.id}>
             <button
               type="button"
-              onClick={() => onAdd([{ productId: product.id, name: product.name }])}
+              onClick={() =>
+                // The same lookup as sharing ticked products, so an added product comes with today's price at this branch.
+                shareApi
+                  .preview(branchId, [product.id])
+                  .then(onAdd)
+                  .catch(() => onAdd([{ productId: product.id, name: product.name }]))
+              }
               className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm text-neutral-800 hover:bg-neutral-50"
             >
               <Plus className="h-4 w-4 text-primary-600" aria-hidden="true" />
