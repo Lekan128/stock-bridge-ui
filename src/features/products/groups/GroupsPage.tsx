@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/Button'
@@ -12,6 +12,7 @@ import { Spinner } from '@/components/Spinner'
 import { TextField } from '@/components/TextField'
 import { useToast } from '@/components/useToast'
 import { productGroupsApi } from '@/features/products/groups/api'
+import { GroupProductsSheet } from '@/features/products/groups/GroupProductsSheet'
 import { GROUP_NAME_MAX_LENGTH, type ProductGroup } from '@/features/products/groups/types'
 import { useGroupSettings, useProductGroups } from '@/features/products/groups/useProductGroups'
 import { PageTrail } from '@/features/settings/parts'
@@ -45,6 +46,7 @@ export function GroupsPage() {
   const [renaming, setRenaming] = useState<{ id: string; name: string; error: string | null; busy: boolean } | null>(null)
   const [moving, setMoving] = useState<ProductGroup | null>(null)
   const [removing, setRemoving] = useState<ProductGroup | null>(null)
+  const [viewing, setViewing] = useState<ProductGroup | null>(null)
 
   const key = normaliseName(query)
   const matches = useMemo(() => (key ? groups.filter((group) => normaliseName(group.name).includes(key)) : groups), [groups, key])
@@ -192,10 +194,18 @@ export function GroupsPage() {
                   </form>
                 ) : (
                   <>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-neutral-900">{group.name}</p>
-                      <p className="text-xs text-neutral-500">{productsText(group.productCount)}</p>
-                    </div>
+                    {/* Tapping a group shows what's in it (owner, 2026-12-16). */}
+                    <button
+                      type="button"
+                      onClick={() => setViewing(group)}
+                      className="-my-1 flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 text-left hover:text-primary-700"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-neutral-900">{group.name}</span>
+                        <span className="block text-xs text-neutral-500">{productsText(group.productCount)}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
+                    </button>
                     {canManage && (
                       <OverflowMenu
                         label={`More for ${group.name}`}
@@ -257,6 +267,7 @@ export function GroupsPage() {
           }}
         />
       )}
+      {viewing && <GroupProductsSheet group={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

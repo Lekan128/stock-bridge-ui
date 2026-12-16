@@ -1,5 +1,5 @@
 import { api } from '@/api/client'
-import type { ProductGroup, ProductGroupSettings, ProductInGroup } from '@/features/products/groups/types'
+import type { GroupMember, ProductGroup, ProductGroupSettings, ProductInGroup } from '@/features/products/groups/types'
 
 const BASE = '/api/product-groups'
 
@@ -14,6 +14,8 @@ export const productGroupsApi = {
   /** Every product of `id` goes into `targetId`, and `id` is removed. */
   moveTo: (id: string, targetId: string) => api.post<ProductGroup>(`${BASE}/${id}/move-to/${targetId}`).then((r) => r.data),
   remove: (id: string) => api.delete(`${BASE}/${id}`).then(() => undefined),
+  /** What's in a group (tapping it on Settings › Groups). */
+  products: (id: string) => api.get<GroupMember[]>(`${BASE}/${id}/products`).then((r) => r.data),
   /** Ticked products into a group (§9.10); each leaves the group it was in. Refused while Groups is off. */
   place: (id: string, productIds: string[]) =>
     api.post<{ group: ProductGroup; placed: number }>(`${BASE}/${id}/products`, { productIds }).then((r) => r.data),

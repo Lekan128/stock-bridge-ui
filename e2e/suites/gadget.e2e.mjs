@@ -554,6 +554,16 @@ await check('put in a group: ticked products, the ones in another group are name
   // Back on: the products are together again.
   await api('/api/product-groups/settings', { token, method: 'PUT', body: { on: true } })
   assert((await api(`/api/products/${hidden.id}`, { token })).json.groupId === spares.id, 'lost its group while off')
+
+  // Tapping a group on Settings › Groups shows what's in it; each opens its product.
+  await page.goto(`${UI}/app/products/groups`)
+  await page.locator('[data-group-row="Spares"]').getByRole('button', { name: /^Spares/ }).click()
+  const members = page.getByRole('list', { name: 'Products in Spares' })
+  await members.getByText('Spare screen').waitFor()
+  await members.getByText('Phone 13 128GB Black').waitFor()
+  await page.screenshot({ path: SHOTS + '16-group-products.png' })
+  await members.getByRole('link', { name: /Spare screen/ }).click()
+  await page.waitForURL(new RegExp(`/app/products/${hidden.id}$`))
 })
 
 await browser.close()
