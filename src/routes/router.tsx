@@ -111,6 +111,11 @@ const FixProductDetailsPage = lazy(() =>
     default: m.FixProductDetailsPage,
   })),
 )
+const GroupsPage = lazy(() =>
+  import('@/pages/GroupsPage').then((m) => ({
+    default: m.GroupsPage,
+  })),
+)
 const ProductSkuSettingsPage = lazy(() =>
   import('@/pages/ProductSkuSettingsPage').then((m) => ({
     default: m.ProductSkuSettingsPage,
@@ -202,6 +207,11 @@ const PurchaseOrderPage = lazy(() =>
 )
 // The page a supplier opens from the link in an email or WhatsApp message - no account, no
 // workspace. Lazy: nobody reaches it as a cold first paint of the app.
+const PublicCataloguePage = lazy(() =>
+  import('@/features/share/PublicCataloguePage').then((m) => ({
+    default: m.PublicCataloguePage,
+  })),
+)
 const PublicPurchaseOrderPage = lazy(() =>
   import('@/features/publicOrder/PublicPurchaseOrderPage').then((m) => ({
     default: m.PublicPurchaseOrderPage,
@@ -641,6 +651,9 @@ export function AppRoutes() {
           signing out of a real company). /demo is the "Watch it work" video page. */}
         <Route path="/try" element={<TryDemoPage />} />
         <Route path="/o/:token" element={<PublicPurchaseOrderPage />} />
+        {/* A shop's catalogue link (GADGET_SELLERS_PLAN.md §9): no account, the name finds one branch's products. */}
+        <Route path="/s/:name" element={<PublicCataloguePage />} />
+        <Route path="/s/:name/:code" element={<PublicCataloguePage />} />
         <Route path="/q/:token" element={<PublicPriceRequestPage />} />
 
         {/* ------------------------------------------------------- Legacy workspace paths → /app */}
@@ -740,6 +753,15 @@ export function AppRoutes() {
             element={
               <RequirePermission permission={PERMISSIONS.CHANGE_SELLING_PRICES}>
                 <PriceSheetPage />
+              </RequirePermission>
+            }
+          />
+          {/* Settings › Groups (GADGET_SELLERS_PLAN.md §4): anyone who sees products sees them; changing needs MANAGE_PRODUCTS. */}
+          <Route
+            path="products/groups"
+            element={
+              <RequirePermission permission={PERMISSIONS.VIEW_PRODUCTS}>
+                <GroupsPage />
               </RequirePermission>
             }
           />

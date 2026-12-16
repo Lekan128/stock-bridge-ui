@@ -112,6 +112,11 @@ export interface Product {
    */
   categoryId?: string | null
   categoryName?: string | null
+  /** Its group (V119): the same product in other sizes or colours. Absent when on its own (`== null`). */
+  groupId?: string | null
+  groupName?: string | null
+  /** "Show on shared catalogue" (V120): false keeps it off the branch's catalogue link. */
+  onCatalogue?: boolean
   active: boolean
   isLowStock: boolean
   createdAt: string
@@ -257,6 +262,8 @@ export interface InitialVendorPayload {
 }
 
 export interface ProductFormPayload {
+  /** "Add another like this": with no photo sent, the server uses this product's photo. */
+  photoFromProductId?: string
   /** Made here, not kept in stock (API V90): create only, and only with "Sell things you make" on. */
   madeHere?: boolean
   /** A made-here item's rough cost to make one. */
@@ -326,6 +333,10 @@ export interface ProductFormPayload {
    * "leave it as it is" — removing a category takes {@link ProductUpdatePayload.clearCategory}.
    */
   categoryId?: string
+  /** Its group (V119). On update, absent leaves it; taking it out of its group takes `clearGroup`. */
+  groupId?: string
+  /** "Show on shared catalogue" (V120). Absent: on when made, left as it is on update. */
+  onCatalogue?: boolean
 }
 
 export type UnitOfMeasureCategory = 'COUNT' | 'WEIGHT' | 'VOLUME' | 'LENGTH'
@@ -452,6 +463,8 @@ export interface ProductUpdatePayload extends Partial<ProductFormPayload> {
   removeImage?: boolean
   /** Removes the product's category. Needed because an absent `categoryId` leaves it unchanged. */
   clearCategory?: boolean
+  /** Takes the product out of its group (V119). */
+  clearGroup?: boolean
   /**
    * Takes the selling price off (API V47) - a company that no longer sells this product. Needed for
    * the same reason as `clearCategory`: an absent `unitPrice` leaves it unchanged.

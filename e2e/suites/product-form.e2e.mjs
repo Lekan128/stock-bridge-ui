@@ -123,15 +123,25 @@ await check('adding: steps down the left, Required said in words, and Next stops
 })
 
 // ------------------------------------------------------------------------------------------ 2
-await check('units: the stock unit starts at Piece, is required, and a bag of 50 kg is set', async () => {
+await check('units: the stock unit starts at Piece, is required; Contains takes just the amount (the unit is the picker\'s), "12 x 4" multiplies, no pack hides it; a bag of 50 kg is set', async () => {
   const unit = page.locator('#unitOfMeasure')
   assert((await unit.inputValue()) === 'PIECE', `the stock unit starts at ${await unit.inputValue()}`)
   await unit.selectOption('')
   await page.getByRole('button', { name: /^Next: / }).click()
   await page.getByText('Choose what it’s counted in.').waitFor()
   await unit.selectOption('KG')
+  // Sold loose: nothing to contain, so no Contains box.
+  assert(!(await page.locator('#product-contains').isVisible()), 'Contains shows with no pack')
   await page.locator('#packagingUnit').selectOption('BAG')
-  await page.locator('#product-contains').fill('50 kg')
+  const contains = page.getByLabel('One bag contains')
+  await contains.fill('12 x 4')
+  await page.getByText('1 bag = 48 kg').first().waitFor()
+  // A unit typed anyway still works, and leaves just the amount once you move on.
+  await contains.fill('50 kg')
+  await contains.blur()
+  assert((await contains.inputValue()) === '50', `Contains kept "${await contains.inputValue()}"`)
+  await contains.fill('50')
+  await page.getByText('1 bag = 50 kg').first().waitFor()
   await page.screenshot({ path: SHOTS + '2-units.png', fullPage: true })
   await page.getByRole('button', { name: /^Next: / }).click()
   await page.waitForTimeout(200)

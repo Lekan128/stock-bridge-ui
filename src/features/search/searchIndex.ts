@@ -55,6 +55,12 @@ export const MENU_PAGE_WORDS: Record<string, PageWords> = {
 export interface ExtraPage extends PageWords {
   path: string
   label: string
+  /** Added to the path when opened: "?open=shared-links" opens a sheet, "#share-products" lands on a Settings line. */
+  opens?: string
+  /** Only while Share products is on (GADGET_SELLERS_PLAN.md §9.8). */
+  sharingOnly?: boolean
+  /** Only while Groups is on (owner, 2026-12-16): the Settings line still finds the switch when it's off. */
+  groupsOnly?: boolean
   /** Any one of these opens it (the route's own rule). None: everyone in the workspace. */
   anyOf?: Permission[]
   /** Only where the company records sales. */
@@ -87,6 +93,41 @@ export const EXTRA_PAGES: ExtraPage[] = [
     description: 'Every selling price on one sheet',
     words: ['prices', 'selling price', 'price list', 'menu prices'],
     anyOf: [PERMISSIONS.CHANGE_SELLING_PRICES],
+  },
+  {
+    path: '/app/products/groups',
+    label: 'Groups',
+    description: 'Rename, move or remove your groups of products',
+    words: ['groups', 'variants', 'variations', 'sizes', 'colours', 'options'],
+    anyOf: [PERMISSIONS.VIEW_PRODUCTS],
+    groupsOnly: true,
+  },
+  {
+    path: '/app/products',
+    opens: '?open=shared-links',
+    label: 'Shared links',
+    description: 'Share your catalogue with customers on WhatsApp',
+    words: ['share', 'shared links', 'catalogue', 'catalog', 'price list', 'send products', 'whatsapp'],
+    anyOf: [PERMISSIONS.SHARE_PRODUCTS],
+    sharingOnly: true,
+  },
+  {
+    path: '/app/settings',
+    opens: '#share-products',
+    label: 'Link names',
+    description: 'Change the name in your catalogue link, its prices or WhatsApp number',
+    words: ['link name', 'change link', 'catalogue link', 'shop link', 'whatsapp number'],
+    anyOf: [PERMISSIONS.MANAGE_COMPANY_PROFILE],
+    sharingOnly: true,
+  },
+  {
+    path: '/app/settings',
+    opens: '#share-products',
+    label: 'Show on shared catalogue',
+    description: 'Each product has a switch on its form to keep it off your catalogue link',
+    words: ['hide from catalogue', 'hide product', 'show on catalogue', 'catalogue'],
+    anyOf: [PERMISSIONS.MANAGE_PRODUCTS],
+    sharingOnly: true,
   },
   {
     path: '/app/products/sku-settings',

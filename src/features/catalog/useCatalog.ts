@@ -30,6 +30,8 @@ export interface CatalogList {
   ready: boolean
   /** The row at a position in the filtered, sorted list, or undefined until it is loaded. */
   rowAt: (index: number) => Product | undefined
+  /** The first `limit` rows of the whole filtered, sorted list, loaded or not (the table's "tick all"). */
+  firstRows: (limit: number) => Promise<Product[]>
   /** Makes sure rows `start`..`end` are loaded (the virtual list calls this as it scrolls). */
   loadRange: (start: number, end: number) => void
 }
@@ -109,6 +111,12 @@ export function useCatalogList(asked: CatalogFilters, enabled: boolean, scope?: 
     [enabled, fetchWindow],
   )
 
+  const firstRows = useCallback(
+    async (limit: number) => (await queryCatalog({ ...filters, offset: 0, limit })).rows.map(toProduct),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  )
+
   const rowAt = useCallback(
     (index: number) => windows.get(Math.floor(index / WINDOW))?.[index % WINDOW],
     [windows],
@@ -126,5 +134,6 @@ export function useCatalogList(asked: CatalogFilters, enabled: boolean, scope?: 
     ready: summary != null,
     rowAt,
     loadRange,
+    firstRows,
   }
 }

@@ -13,6 +13,10 @@ export interface SetupFeatures {
   charges?: boolean
   countCash?: boolean
   branchPrices?: boolean
+  /** Share products (V120): on for shops (owner, 2026-12-16). */
+  shareProducts?: boolean
+  /** Groups (V119): off for every kind; it shows up when a product is copied. */
+  groups?: boolean
 }
 
 /** GET /api/setup (V117, SetupService.State). */
