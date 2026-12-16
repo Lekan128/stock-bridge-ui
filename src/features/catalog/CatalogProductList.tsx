@@ -109,7 +109,7 @@ export function CatalogProductList({
   return (
     <div ref={containerRef}>
       {isDesktop ? (
-        <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
           <ProductTable
             products={products}
             sort={sort}

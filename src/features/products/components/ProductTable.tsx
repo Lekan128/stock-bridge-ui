@@ -96,6 +96,19 @@ const BASE_COLUMNS: { field: ProductSortField; label: string; align?: 'right' }[
   { field: 'quantityOnHand', label: 'On hand (usable)', align: 'right' },
   { field: 'active', label: 'Status' },
 ]
+/** Every column but Name has a set width, so the table never resizes as rows come and go (see the table below). */
+const COLUMN_WIDTHS: Partial<Record<ProductSortField, number>> = {
+  sku: 8,
+  unitPrice: 8,
+  quantityOnHand: 12,
+  active: 5.5,
+}
+/** In rem, like the widths above: the tick box, the +/− buttons, "By branch", and the least Name may have. */
+const TICK_WIDTH = 3
+const QUICK_WIDTH = 5.5
+const BY_BRANCH_WIDTH = 12
+const NAME_AT_LEAST = 11
+
 const UNIT_PRICE_COLUMN: { field: ProductSortField; label: string; align?: 'right' } = {
   field: 'unitPrice',
   label: 'Selling price',
@@ -128,6 +141,12 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
   const showByBranch = allBranches != null && (byBranch ?? false)
   const columnCount = columns.length + (selection ? 1 : 0) + (hasQuickActions ? 1 : 0) + (showByBranch ? 1 : 0)
 
+  const tableAtLeast =
+    columns.reduce((sum, col) => sum + (COLUMN_WIDTHS[col.field] ?? NAME_AT_LEAST), 0) +
+    (selection ? TICK_WIDTH : 0) +
+    (hasQuickActions ? QUICK_WIDTH : 0) +
+    (showByBranch ? BY_BRANCH_WIDTH : 0)
+
   function unitOfMeasureLabel(code: string | undefined): string | undefined {
     return unitOfMeasureOptions.find((option) => option.code === code)?.label
   }
@@ -147,7 +166,22 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
   return (
     // `font-narrow`: Plex's condensed width for this dense table (plan §2), so long product names
     // and their figures fit on one row more often.
-    <table className="w-full border-separate border-spacing-0 font-narrow text-sm">
+    // Fixed column widths (owner, 2026-12-16: "the screen starts shaking"). Left to the browser, each column was as wide
+    // as the rows drawn at the moment; on the long list only the rows in view are drawn, so scrolling brought in new
+    // rows, the columns resized, rows wrapped to new heights, the window moved and drew other rows: a loop that shook
+    // the table. Now only Name takes what's left; on a narrow laptop the table scrolls sideways instead.
+    <table
+      className="w-full table-fixed border-separate border-spacing-0 font-narrow text-sm"
+      style={{ minWidth: `${tableAtLeast}rem` }}
+    >
+      <colgroup>
+        {selection && <col style={{ width: `${TICK_WIDTH}rem` }} />}
+        {columns.map((col) => [
+          col.field === 'active' && showByBranch && <col key="by-branch" style={{ width: `${BY_BRANCH_WIDTH}rem` }} />,
+          <col key={col.field} style={COLUMN_WIDTHS[col.field] ? { width: `${COLUMN_WIDTHS[col.field]}rem` } : undefined} />,
+        ])}
+        {hasQuickActions && <col style={{ width: `${QUICK_WIDTH}rem` }} />}
+      </colgroup>
       <thead>
         <tr>
           {selection && (
@@ -283,7 +317,7 @@ export function ProductTable({ products, sort, onSortChange, incomingFor, select
                   </div>
                 </div>
               </td>
-              <td className="border-b border-neutral-100 px-4 py-2.5 text-neutral-600">{product.sku}</td>
+              <td className="border-b border-neutral-100 px-4 py-2.5 break-words text-neutral-600">{product.sku}</td>
               {showsSellingPrice && (
                 <td className="border-b border-neutral-100 px-4 py-2.5 text-right whitespace-nowrap tabular-nums text-neutral-700">
                   {(() => {

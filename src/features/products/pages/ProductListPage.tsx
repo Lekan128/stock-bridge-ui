@@ -815,7 +815,7 @@ export function ProductListPage() {
                 onToggleShowTicked={() => setShowingTicked((on) => !on)}
               />
               )}
-              <div className="hidden overflow-hidden rounded-lg border border-neutral-200 bg-white md:block">
+              <div className="hidden overflow-x-auto rounded-lg border border-neutral-200 bg-white md:block">
                 <ProductTable
                   products={data.content}
                   sort={sort}
