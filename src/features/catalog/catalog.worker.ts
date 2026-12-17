@@ -125,6 +125,8 @@ function query(q: CatalogQuery): CatalogQueryResult {
   const matching: StoredRow[] = []
   const categoryIds = new Set<string>()
   let elsewhere = 0
+  let elsewhereNoPrice = 0
+  const elsewhereAreaIds = new Set<string>()
 
   // A branch's own figures sort differently from the company's: sorted here, after the filters.
   const byBranchQuantity = (q.branchId != null || (q.areaIds?.length ?? 0) > 0) && q.sort.field === 'quantityOnHand'
@@ -154,6 +156,8 @@ function query(q: CatalogQuery): CatalogQueryResult {
       if (!inCategory || q.onlyHere) continue
       if (!term && !q.showOthers) {
         elsewhere += 1
+        if (row.unitPrice == null) elsewhereNoPrice += 1
+        for (const figure of row.areaStock ?? []) if (figure.quantityOnHand > 0) elsewhereAreaIds.add(figure.areaId)
         continue
       }
       if (q.stockStatus !== 'all') continue
@@ -204,6 +208,8 @@ function query(q: CatalogQuery): CatalogQueryResult {
     catalogSize: rows.size,
     activeCount,
     elsewhere,
+    elsewhereNoPrice,
+    elsewhereAreaIds: [...elsewhereAreaIds],
     categoryIds: [...categoryIds],
   }
 }

@@ -42,6 +42,7 @@ const SUITES = [
   'units',
   'product-form',
   'gadget',
+  'till-empty',
   'sidebar',
   'price-requests',
   'surfaces',

@@ -124,6 +124,9 @@ export interface CatalogQueryResult {
    * left out of the list and the chips unless searched for or shown ("14 other products aren't in the Kitchen").
    */
   elsewhere?: number
+  /** Of `elsewhere`, how many have no selling price, and the areas that hold any of them - the till says why it's empty. */
+  elsewhereNoPrice?: number
+  elsewhereAreaIds?: string[]
   rows: CatalogRow[]
   /** How many rows match every filter. */
   total: number

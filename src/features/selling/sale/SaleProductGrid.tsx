@@ -12,6 +12,8 @@ import { formatNumber } from '@/features/products/unitCopy'
 import { formatMoney } from '@/features/selling/money'
 import { openingUnit, unitsFor, usualPrice } from '@/features/selling/sale/saleLine'
 import type { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
+import { NothingToSell, UnpricedLeftOut } from '@/features/selling/sale/NothingToSell'
+import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useBranchPrices } from '@/features/selling/branchPrices'
 import { LookEverywhere } from '@/features/search/LookEverywhere'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
@@ -48,6 +50,8 @@ export function SaleProductGrid({
   wholeBranch?: boolean
 }) {
   const branchPrices = useBranchPrices()
+  // "Only show products with a price" (V122; owner, 2026-12-17): on to start; off, every product is a button.
+  const { tillOnlyPriced } = useSellingPolicy()
   const { user } = useAuth()
   const canView = user?.type === 'tenant' && user.permissions.includes(PERMISSIONS.VIEW_PRODUCTS)
   const [tab, setTab] = useState<Tab>('all')
@@ -55,10 +59,11 @@ export function SaleProductGrid({
   useEffect(() => setShown(PAGE), [tab])
 
   const { categories } = useCompanyCategories(canView)
+  const tillArea = wholeBranch ? undefined : areaId
   const top = useApiQuery<Product[]>({
-    // Only products for the branch being worked at (V92).
-    queryKey: ['sale-tiles', user?.type === 'tenant' ? user.id : null, viewingBranchId() ?? 'all'],
-    queryFn: () => api.get<Product[]>('/api/sales/tiles', { params: { limit: 18, branchId: viewingBranchId() } }).then((r) => r.data),
+    // Only products for the branch being worked at (V92), and the area being sold from (owner, 2026-12-17).
+    queryKey: ['sale-tiles', user?.type === 'tenant' ? user.id : null, viewingBranchId() ?? 'all', tillArea ?? 'branch', tillOnlyPriced],
+    queryFn: () => api.get<Product[]>('/api/sales/tiles', { params: { limit: 18, branchId: viewingBranchId(), areaId: tillArea } }).then((r) => r.data),
     fallbackError: "Couldn't load your top sellers.",
     enabled: user?.type === 'tenant',
   })
@@ -70,13 +75,13 @@ export function SaleProductGrid({
   const categoryId = tab === 'all' || tab === 'top' ? '' : tab
   const list = useCatalogList(
     // Made-here items (V90) are sold too; only what has a price is a button - ingredients stay off the till, still
-    // found by search (walk-through, 2026-11-17).
+    // found by search (walk-through, 2026-11-17) - unless the company turned that off (V122).
     {
       search: '',
       status: 'active',
       categoryId,
       stockStatus: 'all',
-      price: 'has',
+      price: tillOnlyPriced ? 'has' : 'all',
       sort: { field: 'name', direction: 'asc' },
       madeHere: 'include',
     },
@@ -84,7 +89,7 @@ export function SaleProductGrid({
     wholeBranch ? { areaIds: [] } : areaId ? { areaIds: [areaId] } : undefined,
   )
   const server = useProducts(
-    { active: true, categoryId: categoryId || undefined, hasSellingPrice: true, size: shown, page: 0, sort: 'name,asc' },
+    { active: true, categoryId: categoryId || undefined, hasSellingPrice: tillOnlyPriced ? true : undefined, size: shown, page: 0, sort: 'name,asc' },
     { enabled: !onDevice && listing },
   )
   const { loadRange } = list
@@ -105,6 +110,16 @@ export function SaleProductGrid({
     }
     return { products: server.data?.content ?? [], more: (server.data?.totalElements ?? 0) > shown }
   }, [search, searchResults, tab, top.data, onDevice, list, shown, server.data])
+
+  // Nothing to tap: say why, with the way to fix it (owner, 2026-12-17). From the phone's copy; while that's still
+  // arriving the server is asked how many have no price.
+  const serverEmpty = !onDevice && listing && !server.loading && server.data?.totalElements === 0
+  const serverUnpriced = useProducts(
+    { active: true, hasSellingPrice: false, size: 1, page: 0, sort: 'name,asc' },
+    { enabled: serverEmpty && tillOnlyPriced },
+  )
+  const empty = listing && (onDevice ? list.ready && list.total === 0 : serverEmpty && (!tillOnlyPriced || serverUnpriced.data != null))
+  const unpricedHere = !tillOnlyPriced ? 0 : onDevice ? list.priceCounts.none : (serverUnpriced.data?.totalElements ?? 0)
 
   // All first and chosen (owner, 2026-11-16); Top sellers next; then the company's categories.
   const online = useOnlineStatus()
@@ -153,6 +168,18 @@ export function SaleProductGrid({
         </div>
       )}
 
+      {empty && (
+        <NothingToSell
+          noPrice={unpricedHere + (tillOnlyPriced && onDevice ? list.elsewhereNoPrice : 0)}
+          elsewhere={onDevice ? list.elsewhere : 0}
+          elsewhereAreaIds={list.elsewhereAreaIds}
+          areaId={areaId}
+        />
+      )}
+      {search === '' && tab === 'top' && top.data?.length === 0 && (
+        <p className="py-6 text-sm text-neutral-600">What you sell most shows here once you&apos;ve made some sales.</p>
+      )}
+
       {products.length > 0 && (
         <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:gap-2" aria-label="Tap to add">
           {products.map((product) => {
@@ -191,6 +218,7 @@ export function SaleProductGrid({
           Show more
         </button>
       )}
+      {search === '' && tab === 'all' && !more && products.length > 0 && unpricedHere > 0 && <UnpricedLeftOut count={unpricedHere} />}
     </section>
   )
 }

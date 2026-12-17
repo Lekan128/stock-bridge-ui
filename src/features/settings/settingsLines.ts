@@ -72,6 +72,13 @@ export const SETTING_LINES = {
     words: ['sell', 'sales', 'till', 'pos', 'cashier', 'checkout'],
     sellingOnly: true,
   },
+  'only-priced': {
+    name: 'Only show products with a price',
+    help: 'Keeps things you don’t sell, like ingredients, off the selling screen. Turn it off to show every product; you type the price as you sell.',
+    group: 'Selling',
+    words: ['no price', 'without a price', 'selling price', 'missing products', 'hide products', 'till'],
+    sellingOnly: true,
+  },
   'sell-things-you-make': {
     name: 'Sell things you make',
     help: 'Your recipes: selling a plate of jollof takes its rice, oil and tomatoes out of stock.',
