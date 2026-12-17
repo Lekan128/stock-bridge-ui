@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { SETTING_LINES, type SettingLineId } from '@/features/settings/settingsLines'
 
 /**
@@ -24,6 +24,9 @@ export function SettingsGroup({ title, children }: { title: string; children: Re
 /**
  * One line. `aside` is its control: a switch, an On/Off pill for someone who can't change it, or Included. `muted`
  * greys out a line that waits on another (it never disappears: perceived stability, §4.5).
+ *
+ * Opened by a link to it ("/app/settings#only-priced", from a page or Search), the line is lit for a few seconds, so
+ * it's plain which one the link meant (owner, 2026-12-17) - scrolling alone can't say, least of all near the end.
  */
 export function SettingLine({
   id,
@@ -41,8 +44,13 @@ export function SettingLine({
   children?: ReactNode
 }) {
   const { name, help: listed } = SETTING_LINES[id]
+  const linkedTo = useLocation().hash === `#${id}`
   return (
-    <li id={id} className="flex scroll-mt-20 items-start justify-between gap-4 px-4 py-3.5" data-setting={id}>
+    <li
+      id={id}
+      className={`flex scroll-mt-20 items-start justify-between gap-4 px-4 py-3.5 ${linkedTo ? 'animate-linked-to' : ''}`}
+      data-setting={id}
+    >
       <div className={`min-w-0 flex-1 ${muted ? 'opacity-60' : ''}`}>
         <p id={`${id}-label`} className="text-sm font-semibold text-neutral-900">
           {name}

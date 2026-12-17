@@ -145,7 +145,28 @@
   }
 }
 
+/* The setting a link came to: lit while the page settles and for a moment after, then back to plain. */
+@keyframes linked-to {
+  0%,
+  75% {
+    background-color: var(--color-primary-50);
+    box-shadow: inset 3px 0 0 var(--color-primary-600);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+.animate-linked-to {
+  border-radius: 0.5rem;
+  animation: linked-to 4s ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  /* Still lit, as it says something; it goes without the fade. */
+  .animate-linked-to {
+    animation-timing-function: step-end;
+  }
   .animate-fade-slide-up,
   .animate-sheet-up,
   .animate-panel-in,

@@ -72,6 +72,13 @@ export const SETTING_LINES = {
     words: ['sell', 'sales', 'till', 'pos', 'cashier', 'checkout'],
     sellingOnly: true,
   },
+  'only-priced': {
+    name: 'Only show products with a price',
+    help: 'Keeps things you don’t sell, like ingredients, off the selling screen. Turn it off to show every product; you type the price as you sell.',
+    group: 'Selling',
+    words: ['no price', 'without a price', 'selling price', 'missing products', 'hide products', 'till'],
+    sellingOnly: true,
+  },
   'sell-things-you-make': {
     name: 'Sell things you make',
     help: 'Your recipes: selling a plate of jollof takes its rice, oil and tomatoes out of stock.',
@@ -116,9 +123,9 @@ export const SETTING_LINES = {
   },
   categories: {
     name: 'Categories',
-    help: 'The sections of your menu and shelves. A category of sides, like plantain or coleslaw, goes with a meal.',
+    help: 'The sections of your menu and shelves. Add-ons go with a main item, like plantain with jollof or a charger with a phone.',
     group: 'Selling',
-    words: ['category', 'menu sections', 'sides'],
+    words: ['category', 'menu sections', 'sides', 'add-ons', 'accessories'],
     sellingOnly: true,
   },
   'count-cash': {

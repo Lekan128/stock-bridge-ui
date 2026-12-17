@@ -13,6 +13,8 @@ export const sellingApi = {
   updateMadeHere: (on: boolean) => api.put<SellingSettings>('/api/company/selling/made-here', { on }).then((r) => r.data),
   /** "Bills (pay later)" (V118): needs selling on to turn on. */
   updateKeepsBills: (on: boolean) => api.put<SellingSettings>('/api/company/selling/bills', { on }).then((r) => r.data),
+  /** "Only show products with a price" on Record a sale (V122). */
+  updateOnlyPriced: (on: boolean) => api.put<SellingSettings>('/api/company/selling/only-priced', { on }).then((r) => r.data),
   updateCountsCash: (on: boolean) => api.put<SellingSettings>('/api/company/selling/counts-cash', { on }).then((r) => r.data),
   /** Turning it off, `useBranchId` is the branch whose prices every branch then uses (owner, 2026-11-21). */
   updateBranchPrices: (on: boolean, useBranchId?: string) =>

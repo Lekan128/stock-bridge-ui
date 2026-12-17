@@ -122,6 +122,17 @@ export function SellingLines({
       </SettingLine>
 
       <ToggleLine
+        id="only-priced"
+        value={settings.tillOnlyPriced !== false}
+        save={sellingApi.updateOnlyPriced}
+        onText="Record a sale shows only products with a price."
+        offText="Record a sale shows products without a price too."
+        reach={every}
+        changed={changedLine(settings.tillOnlyPricedChangedAt, settings.tillOnlyPricedChangedByName, settings.tillOnlyPriced)}
+        {...{ on, canChange, online, setData, needsSales }}
+      />
+
+      <ToggleLine
         id="sell-things-you-make"
         value={settings.sellsMadeHere === true}
         save={sellingApi.updateMadeHere}
