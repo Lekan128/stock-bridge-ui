@@ -123,9 +123,9 @@ export const SETTING_LINES = {
   },
   categories: {
     name: 'Categories',
-    help: 'The sections of your menu and shelves. A category of sides, like plantain or coleslaw, goes with a meal.',
+    help: 'The sections of your menu and shelves. Add-ons go with a main item, like plantain with jollof or a charger with a phone.',
     group: 'Selling',
-    words: ['category', 'menu sections', 'sides'],
+    words: ['category', 'menu sections', 'sides', 'add-ons', 'accessories'],
     sellingOnly: true,
   },
   'count-cash': {

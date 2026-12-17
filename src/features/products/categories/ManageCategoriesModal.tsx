@@ -199,6 +199,12 @@ export function ManageCategoriesModal({
             </Button>
           </form>
 
+          {recordsSales && categories.length > 0 && (
+            <p className="text-sm text-neutral-600">
+              Tick what goes with a main item, like plantain with jollof, or a charger with a phone.
+            </p>
+          )}
+
           {loading && categories.length === 0 ? (
             <div className="flex justify-center py-6">
               <Spinner />
@@ -271,7 +277,7 @@ export function ManageCategoriesModal({
                               onChange={(event) => void setSides(category, event.target.checked)}
                               className="h-4 w-4 rounded border-neutral-300"
                             />
-                            These go with a meal (sides)
+                            These go with a main item (add-ons)
                           </label>
                         )}
                       </div>
