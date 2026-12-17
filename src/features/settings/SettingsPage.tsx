@@ -388,7 +388,7 @@ function GroupsLine({ canChange }: { canChange: boolean }) {
   )
 }
 
-/** Categories, with the ones that are sides (they go with a meal). Opens the categories on Inventory. */
+/** Categories, with how many are for add-ons (they go with a main item). Opens the categories on Inventory. */
 function CategoriesLine({ canManage }: { canManage: boolean }) {
   const { data: selling } = useSellingSettings()
   const query = useApiQuery({
@@ -402,7 +402,7 @@ function CategoriesLine({ canManage }: { canManage: boolean }) {
     ? ' '
     : all.length === 0
       ? 'none yet'
-      : `${all.length} ${all.length === 1 ? 'category' : 'categories'}${sides ? `, ${sides} of them ${sides === 1 ? 'a side' : 'sides'}` : ''}`
+      : `${all.length} ${all.length === 1 ? 'category' : 'categories'}${sides ? `, including ${sides} for add-ons` : ''}`
   return (
     <SettingLine
       id="categories"

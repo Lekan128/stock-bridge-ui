@@ -35,6 +35,10 @@ export interface SellingSettings {
   keepsBills?: boolean
   keepsBillsChangedAt?: string
   keepsBillsChangedByName?: string
+  /** V122: "Only show products with a price" on Record a sale. On to start; absent from an older API: on. */
+  tillOnlyPriced?: boolean
+  tillOnlyPricedChangedAt?: string
+  tillOnlyPricedChangedByName?: string
 }
 
 export interface UpdateSellingSettingsPayload {

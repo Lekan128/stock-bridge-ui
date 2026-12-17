@@ -125,6 +125,7 @@ export function SearchPage() {
     if (!selling?.available) return undefined
     if (id === 'record-sales') return selling.sellsStock
     if (!selling.sellsStock) return undefined
+    if (id === 'only-priced') return selling.tillOnlyPriced !== false
     if (id === 'sell-things-you-make') return selling.sellsMadeHere === true
     if (id === 'tabs') return selling.keepsBills === true
     if (id === 'count-cash') return selling.countsCash === true

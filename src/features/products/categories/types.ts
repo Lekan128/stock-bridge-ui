@@ -10,7 +10,7 @@ export interface CompanyCategory {
   name: string
   /** How many of the company's products are in it — what a delete confirmation has to state. */
   productCount: number
-  /** V99: "These go with a meal" - its products are sides on a table's bill. */
+  /** V99: "These go with a main item (add-ons)" - its products are sides on a table's bill. */
   goesWithMeal?: boolean
 }
 

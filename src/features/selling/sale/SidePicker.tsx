@@ -54,7 +54,7 @@ export function SidePicker({ side, meals, onPick, onBack }: { side: string; meal
         className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-dashed border-neutral-300 bg-white px-3 text-left text-sm text-neutral-600"
       >
         <span>On its own</span>
-        <span className="text-xs">a side ordered by itself</span>
+        <span className="text-xs">an add-on sold by itself</span>
       </button>
     </div>
   )

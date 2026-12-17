@@ -24,6 +24,9 @@ export interface CatalogList {
   activeCount: number
   /** In an area view: products the chosen areas have never had, left out of the list (Part 3.6). */
   elsewhere: number
+  /** Of those, how many have no selling price, and the areas holding any of them. */
+  elsewhereNoPrice: number
+  elsewhereAreaIds: string[]
   /** Categories with something under the other filters; undefined until the first answer. */
   categoryIds: string[] | undefined
   /** The first answer for these filters has arrived. */
@@ -38,6 +41,7 @@ export interface CatalogList {
 
 const NO_COUNTS = { all: 0, OK: 0, LOW: 0, OUT: 0 }
 const NO_PRICE_COUNTS = { has: 0, none: 0 }
+const NO_AREAS: string[] = []
 const NO_INCOMING = { units: 0, productCount: 0 }
 
 /**
@@ -130,6 +134,8 @@ export function useCatalogList(asked: CatalogFilters, enabled: boolean, scope?: 
     catalogSize: summary?.catalogSize ?? 0,
     activeCount: summary?.activeCount ?? 0,
     elsewhere: summary?.elsewhere ?? 0,
+    elsewhereNoPrice: summary?.elsewhereNoPrice ?? 0,
+    elsewhereAreaIds: summary?.elsewhereAreaIds ?? NO_AREAS,
     categoryIds: summary?.categoryIds,
     ready: summary != null,
     rowAt,
