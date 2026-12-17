@@ -151,7 +151,7 @@ export function AddBranchFlow({ onDone }: { onDone: () => void }) {
           <h3 className="text-base font-semibold text-neutral-900">First, what do you call the place you already have?</h3>
           <TextField
             id="existing-branch-name"
-            label="Branch name"
+            label="Branch name (current branch)"
             value={existingName}
             autoFocus
             onFocus={(event) => event.target.select()}
@@ -180,7 +180,7 @@ export function AddBranchFlow({ onDone }: { onDone: () => void }) {
           className="flex flex-col gap-4"
         >
           <h3 className="text-base font-semibold text-neutral-900">What's the new branch called?</h3>
-          <TextField id="new-branch-name" label="Branch name" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+          <TextField id="new-branch-name" label="New branch name" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
           {/* Folded away: the name is the one question here (§5.1 step 2). */}
           {moreDetails ? (
             <>
