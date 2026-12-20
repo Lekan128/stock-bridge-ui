@@ -657,7 +657,7 @@ export function ProductDetailPage() {
               {/* The product's own units (UNITS_PLAN.md Part 1), where the rest of how it's counted is: "Derica = 0.6 kg
                   · Cup = 0.2 kg", and which one stock-outs and counts open in. Changed on the form, where they're set. */}
               {product.unitOfMeasure && ((product.measures ?? []).some((measure) => !measure.hidden) || canManageProducts) && (
-                <DetailRow label="Also used in">
+                <DetailRow label="Your own units">
                   {(product.measures ?? []).some((measure) => !measure.hidden) ? (
                     <span className="font-medium text-neutral-900" data-product-measures>
                       {(product.measures ?? [])
@@ -686,7 +686,7 @@ export function ProductDetailPage() {
                   )}
                   {product.usedInUnit && (
                     <span className="block text-xs text-neutral-500">
-                      Stock out opens in {product.usedInUnit.includes(':') ? packLabel : product.usedInUnit}
+                      Stock out starts in {product.usedInUnit.includes(':') ? packLabel : product.usedInUnit}
                     </span>
                   )}
                   {/* The units a count opens in (V84), when chosen; else the pack and the usual unit, said nowhere. */}

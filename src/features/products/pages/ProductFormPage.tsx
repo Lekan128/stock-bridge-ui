@@ -1,4 +1,5 @@
-import { ProductUnitsField, unitsDraftFrom, unitsPayload, type UnitsDraft } from '@/features/products/components/ProductUnitsField'
+import { ProductUnitsField, UNIT_BOX, UNIT_BOX_HEADING, unitsDraftFrom, unitsPayload, type UnitsDraft } from '@/features/products/components/ProductUnitsField'
+import { InfoTipButton, InfoTipPanel, useInfoTip } from '@/components/InfoTip'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
 import {
@@ -449,6 +450,7 @@ export function ProductFormPage() {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [removeImage, setRemoveImage] = useState(false)
   const [showUnitRequestModal, setShowUnitRequestModal] = useState(false)
+  const stockUnitTip = useInfoTip()
   /** Held while the confirmation is open, so confirming submits exactly what was validated. */
   const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(null)
   const [changedIdentityFields, setChangedIdentityFields] = useState<string[]>([])
@@ -1993,19 +1995,21 @@ export function ProductFormPage() {
           id="units"
           current={shownStep}
           title="Units"
-          description="What you count it in, and the packs and measures it comes in. Read it as one sentence: “Bag contains 50 kg.”"
+          description={showsSellingPrice && !requiresSellingPrice ? 'How you measure it. Prices come on the next step.' : 'How you measure it.'}
         >
         <div>
           <div className="flex flex-col gap-4">
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            {/* Grouped (SELL_IN_UNITS_PLAN.md, owner 2026-12-20): a grey box per idea, headings, no numbers - the
+                form's steps are already numbered-feeling, and the boxes needn't be filled in order. */}
+            <div className={UNIT_BOX} data-unit-box="stock">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 {/* A locked stock unit is rendered as text, not a <select>, so there is no
                     control for this label to point at — pointing it at a hidden input would send
                     a screen reader somewhere invisible. */}
                 <span className="flex items-center">
                 <label
                   htmlFor={stockUnitLocked ? undefined : 'unitOfMeasure'}
-                  className="block text-sm font-medium text-neutral-700"
+                  className={UNIT_BOX_HEADING}
                 >
                   {/* PACK_ENTRY_REDESIGN.md §6.1: the locked term names the concept, the
                       question names the DECISION — and it is the decision that separates "Bottle"
@@ -2017,6 +2021,7 @@ export function ProductFormPage() {
                 {/* Required for a new product (owner, 2026-11-10): every count, pack and price builds on it. An old one
                     without it still saves. Beside the label, so the box is still called "Stock unit". */}
                 {!isEdit && <RequiredTag />}
+                {!stockUnitLocked && <InfoTipButton tip={stockUnitTip} label="About the stock unit" />}
                 </span>
                 <button
                   type="button"
@@ -2026,6 +2031,11 @@ export function ProductFormPage() {
                   Can&apos;t find your unit?
                 </button>
               </div>
+              <InfoTipPanel tip={stockUnitTip}>
+                Pick the one that stays true whatever it arrives in: water is <span className="font-semibold">ml</span> whether it
+                comes as a 750 ml bottle or a 2 L keg. It can&apos;t change once stock starts moving, because every past
+                quantity is recorded in it.
+              </InfoTipPanel>
 
               {stockUnitLocked ? (
                 <>
@@ -2034,7 +2044,7 @@ export function ProductFormPage() {
                       then send `unitOfMeasure: undefined` and quietly try to clear the very field
                       that cannot change. The hidden input keeps react-hook-form's value intact. */}
                   <input type="hidden" {...register('unitOfMeasure')} />
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2">
                     <Lock className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
                     <span className="text-sm font-medium text-neutral-700">
                       {baseOptions.find((option) => option.code === watchedStockUnitCode)?.label ||
@@ -2053,7 +2063,7 @@ export function ProductFormPage() {
                   <select
                     id="unitOfMeasure"
                     aria-required={!isEdit || undefined}
-                    className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
+                    className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
                     {...register('unitOfMeasure')}
                   >
                     <option value="">{isEdit ? 'No unit selected' : 'Choose a unit'}</option>
@@ -2074,10 +2084,7 @@ export function ProductFormPage() {
                       strand the user on a second product for the same water. Containers go in
                       Pack, where there can be many of them over time. */}
                   <p className="mt-1.5 text-xs text-neutral-500">
-                    What the amount above is <span className="font-medium text-neutral-700">measured in</span>.
-                    Pick the one that stays true whatever it arrives in: water is{' '}
-                    <span className="font-medium text-neutral-700">ml</span> whether it comes as a 750 ml
-                    bottle or a 2 L keg. Fixed once stock starts moving.
+                    Stock is kept in this. It can&apos;t change once stock starts moving.
                   </p>
                 </>
               )}
@@ -2086,6 +2093,11 @@ export function ProductFormPage() {
               )}
             </div>
 
+            <div className={UNIT_BOX} data-unit-box="pack">
+            <div className="flex items-center gap-2">
+              <h3 className={UNIT_BOX_HEADING}>Pack it comes in</h3>
+              <span className="text-xs text-neutral-500">Optional</span>
+            </div>
             {/* Pack and Units per pack — one idea, one row. Stacks at 360px. */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -2094,7 +2106,7 @@ export function ProductFormPage() {
                 </label>
                 <select
                   id="packagingUnit"
-                  className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
+                  className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
                   {...packRegister}
                   onChange={(event) => {
                     void packRegister.onChange(event)
@@ -2188,6 +2200,7 @@ export function ProductFormPage() {
                 )}
               </p>
             )}
+            </div>
             {/* A product's own units (UNITS_PLAN.md Parts 1-2): rice bought in bags, used in dericas. */}
             <ProductUnitsField
               draft={units}
