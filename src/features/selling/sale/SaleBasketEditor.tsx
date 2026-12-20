@@ -17,7 +17,7 @@ import { resolveUnitSymbol, toBaseQuantity } from '@/features/products/unitSet'
 import { formatMoney } from '@/features/selling/money'
 import { PaymentButtons, type SalePaymentMethod } from '@/features/selling/sale/payment'
 import { SaleProductGrid } from '@/features/selling/sale/SaleProductGrid'
-import { lineAmount, optionOf, priceEach, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
+import { lineAmount, optionOf, priceEach, sellOptions, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
 import type { RecordedSale, useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { placeFigure } from '@/features/branches/areas'
@@ -713,7 +713,7 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
             <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        {options.length > 1 && (
+        {sellOptions(line.product, options, option).length > 1 && (
           <>
             <label htmlFor={`sale-unit-${line.key}`} className="sr-only">
               Unit for {name}
@@ -724,7 +724,8 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
               onChange={(event) => onChange({ unitLabel: event.target.value, priceTyped: null, totalTyped: null })}
               className="h-9 max-w-[8rem] shrink-0 rounded-md border border-neutral-200 bg-white px-1.5 text-sm text-neutral-800"
             >
-              {options.map((choice) => (
+              {/* Only the units it is sold in (V123), plus the line's own if it isn't one of them any more. */}
+              {sellOptions(line.product, options, option).map((choice) => (
                 <option key={choice.label} value={choice.label}>
                   {choice.label}
                 </option>

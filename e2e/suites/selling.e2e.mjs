@@ -39,13 +39,13 @@ async function check(name, fn) {
 function assert(cond, msg) {
   if (!cond) throw new Error(msg)
 }
-/** "Priced per": segmented buttons when the unit names are short, a select when they are not. */
-async function pricePerCarton(pg) {
-  const group = pg.getByRole('group', { name: 'Priced per' })
-  if (await group.count()) return group.getByRole('button', { name: /Carton/ }).click()
-  const select = pg.getByLabel('Priced per')
-  const label = await select.evaluate((el) => [...el.options].find((o) => /Carton/i.test(o.text))?.value)
-  await select.selectOption(label)
+async function waitFor(predicate, what, timeoutMs = 20_000) {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    if (await predicate()) return
+    await new Promise((resolve) => setTimeout(resolve, 400))
+  }
+  throw new Error(`timed out waiting for ${what}`)
 }
 const sql = (statement) => execSync(psqlCommand, { input: statement }).toString().trim()
 
@@ -195,14 +195,15 @@ await check('a price typed per carton is kept as typed, echoed per piece, with t
   // Made through the API with its pack and a delivery at 175 a piece; priced on the form.
   milk = await createProduct(shop, `Peak Milk (sl) ${shop.unique}`, {}, 48)
   await page.goto(`${UI}/app/products/${milk.id}/edit#price`)
-  const priceBox = page.getByLabel(/Selling price/)
+  // Sell in (V123): a box per unit it sells in, piece and carton; the price goes in the carton's.
+  const sellIn = page.locator('[data-sell-in]')
+  const priceBox = sellIn.getByLabel(/per carton$/)
   await priceBox.waitFor()
-  await pricePerCarton(page)
   await priceBox.fill('5000')
-  const echo = page.locator('[data-price-echo]')
-  await echo.getByText('₦208.33 a piece').waitFor()
+  // The piece's box, left blank, shows what a piece comes to.
+  await waitFor(async () => (await sellIn.getByLabel(/per piece$/).getAttribute('placeholder')) === '208.33', 'a piece worked out at 208.33')
   // 24 × 175 = 4,200 a carton bought; 5,000 sold.
-  await echo.getByText('₦800 profit a carton').waitFor()
+  await sellIn.getByText('₦800 profit a carton').waitFor()
   await page.screenshot({ path: SHOTS + '3-form.png' })
   await axeClean(page, 'the product form with its Selling section')
   await page.getByRole('button', { name: /Save/ }).click()
@@ -215,7 +216,7 @@ await check('a price typed per carton is kept as typed, echoed per piece, with t
 
 await check('the edit form reopens it as typed, and a change shows in the price history', async () => {
   await page.goto(`${UI}/app/products/${milk.id}/edit#price`)
-  const priceBox = page.getByLabel(/Selling price \(₦ per carton/)
+  const priceBox = page.locator('[data-sell-in]').getByLabel(/per carton$/)
   await priceBox.waitFor()
   assert((await priceBox.inputValue()) === '5000', `reopened as ${await priceBox.inputValue()}`)
   await priceBox.fill('5200')

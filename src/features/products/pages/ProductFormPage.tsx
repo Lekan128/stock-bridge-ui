@@ -1,4 +1,18 @@
-import { ProductUnitsField, unitsDraftFrom, unitsPayload, type UnitsDraft } from '@/features/products/components/ProductUnitsField'
+import { ProductUnitsField, UNIT_BOX, UNIT_BOX_HEADING, unitsDraftFrom, unitsPayload, type UnitsDraft } from '@/features/products/components/ProductUnitsField'
+import { SellInPrices } from '@/features/products/components/SellInPrices'
+import {
+  SELL_IN_UNTOUCHED,
+  keyOf,
+  priceTexts,
+  sellInDraftFrom,
+  sellInList,
+  soldOptions,
+  typedMoney,
+  unitPricesOut,
+  workedOut,
+  type SellInDraft,
+} from '@/features/products/sellIn'
+import { InfoTipButton, InfoTipPanel, useInfoTip } from '@/components/InfoTip'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
 import {
@@ -285,6 +299,10 @@ interface ProductDraft {
   suppliers?: SupplierDraft[]
   branchPrices?: Record<string, string>
   priceUnit?: string | null
+  /** Sell in (V123): the units turned off, the one a sale opens in, and the prices typed per unit. */
+  sellIn?: SellInDraft
+  unitPrices?: Record<string, string>
+  branchUnitPrices?: Record<string, Record<string, string>>
 }
 
 /** ✕ on the Groups tip when copying a product (§9.11): gone for good on this device. */
@@ -348,6 +366,10 @@ export function ProductFormPage() {
   const [madeWithLoaded, setMadeWithLoaded] = useState(false)
   /** The pack a company's selling price is typed per ("CARTON"), or null for the stock unit (V47). */
   const [priceUnitCode, setPriceUnitCode] = useState<string | null>(null)
+  // Sell in (V123, SELL_IN_UNITS_PLAN.md): which units it is sold in, and a price typed per unit beside the main one.
+  const [sellInDraft, setSellInDraft] = useState<SellInDraft>(SELL_IN_UNTOUCHED)
+  const [unitPriceTexts, setUnitPriceTexts] = useState<Record<string, string>>({})
+  const [branchUnitTexts, setBranchUnitTexts] = useState<Record<string, Record<string, string>>>({})
   // The product's own units and where its stock-outs start (UNITS_PLAN.md Parts 1-2), beside the form's fields.
   const [units, setUnits] = useState<UnitsDraft>(() => unitsDraftFrom(null))
   // Its suppliers, as cards (2026-11-10): several at once on a new product, more added on an edit.
@@ -449,6 +471,7 @@ export function ProductFormPage() {
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [removeImage, setRemoveImage] = useState(false)
   const [showUnitRequestModal, setShowUnitRequestModal] = useState(false)
+  const stockUnitTip = useInfoTip()
   /** Held while the confirmation is open, so confirming submits exactly what was validated. */
   const [pendingValues, setPendingValues] = useState<ProductFormValues | null>(null)
   const [changedIdentityFields, setChangedIdentityFields] = useState<string[]>([])
@@ -586,6 +609,9 @@ export function ProductFormPage() {
     })
     setPriceUnitCode(!requiresSellingPrice ? (product.unitPriceEnteredUnit ?? null) : null)
     setUnits(unitsDraftFrom(product))
+    setSellInDraft(sellInDraftFrom(product.sellIn, productsOwnUnits(unitOptionsForProduct(product, unitOfMeasureOptions))))
+    setUnitPriceTexts(priceTexts(product.unitPrices))
+    setBranchUnitTexts(Object.fromEntries((product.branchPrices ?? []).map((price) => [price.priceListId, priceTexts(price.unitPrices)])))
     // Each set of branch prices' own price, as typed when it was typed per the main price's unit.
     const own: Record<string, string> = {}
     for (const price of product.branchPrices ?? []) {
@@ -675,6 +701,9 @@ export function ProductFormPage() {
     if (saved.suppliers) setSupplierDrafts(saved.suppliers)
     if (saved.branchPrices) setBranchPriceValues(saved.branchPrices)
     if (saved.priceUnit !== undefined) setPriceUnitCode(saved.priceUnit)
+    if (saved.sellIn) setSellInDraft(saved.sellIn)
+    if (saved.unitPrices) setUnitPriceTexts(saved.unitPrices)
+    if (saved.branchUnitPrices) setBranchUnitTexts(saved.branchUnitPrices)
     setRestoredDraft(true)
     setOfferedDraft(null)
   }
@@ -715,6 +744,9 @@ export function ProductFormPage() {
       suppliers: supplierDrafts,
       branchPrices: branchPriceValues,
       priceUnit: priceUnitCode,
+      sellIn: sellInDraft,
+      unitPrices: unitPriceTexts,
+      branchUnitPrices: branchUnitTexts,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -731,6 +763,9 @@ export function ProductFormPage() {
     supplierDrafts,
     branchPriceValues,
     priceUnitCode,
+    sellInDraft,
+    unitPriceTexts,
+    branchUnitTexts,
   ])
 
   /** "Start blank" after starting from another product: the empty form again. */
@@ -756,6 +791,9 @@ export function ProductFormPage() {
     setSupplierDrafts([])
     setBranchPriceValues({})
     setPriceUnitCode(null)
+    setSellInDraft(SELL_IN_UNTOUCHED)
+    setUnitPriceTexts({})
+    setBranchUnitTexts({})
   }
 
   const [containsError, setContainsError] = useState<string | null>(null)
@@ -882,7 +920,17 @@ export function ProductFormPage() {
   const priceOptions: UnitOption[] = watchedStockUnitCode
     ? productsOwnUnits(
         unitOptionsForProduct(
-          { unitOfMeasure: watchedStockUnitCode, packagingUnit: watchedPackCode, packagingSize: unitsPerPackNumber },
+          {
+            unitOfMeasure: watchedStockUnitCode,
+            packagingUnit: watchedPackCode,
+            packagingSize: unitsPerPackNumber,
+            // Its own units as typed on the Units step (V123): a Portion can be priced and sold.
+            measures: (isEdit ? product?.madeHere === true : sellsMadeHere && madeHereChoice)
+              ? []
+              : units.measures
+                  .filter((measure) => !measure.hidden && measure.name.trim() !== '' && Number(measure.size) > 0)
+                  .map((measure) => ({ name: measure.name.trim(), size: Number(measure.size) })),
+          },
           unitOfMeasureOptions,
         ),
       )
@@ -892,6 +940,47 @@ export function ProductFormPage() {
     priceOptions.find((option) => option.isStockUnit) ??
     null
   const pricePerPack = priceOption != null && !priceOption.isStockUnit
+  // Sell in (V123): with two or more units, a chip for each and a price box for each one sold; the main price is one
+  // of them - the unit `priceUnitCode` names. A marketplace seller's price stays per stock unit.
+  const sellInMode = !requiresSellingPrice && priceOptions.length > 1
+  const mainKey = priceOption ? keyOf(priceOption) : ''
+  const sold = soldOptions(sellInDraft, priceOptions, mainKey)
+
+  /** The main price moves to `target` (its unit was turned off): its box keeps its own price, else the worked-out one. */
+  function moveMainTo(target: UnitOption | undefined) {
+    if (!target || !priceOption) return
+    const key = keyOf(target)
+    const carry = (own: string | undefined, mainText: string | undefined) => {
+      if ((own ?? '').trim() !== '') return own as string
+      const guess = workedOut(typedMoney(mainText), priceOption, target)
+      return guess == null ? '' : String(guess)
+    }
+    setValue('unitPrice', carry(unitPriceTexts[key], getValues('unitPrice')))
+    setUnitPriceTexts(({ [key]: _gone, ...rest }) => rest)
+    setBranchPriceValues((current) =>
+      Object.fromEntries(Object.entries(current).map(([listId, text]) => [listId, carry(branchUnitTexts[listId]?.[key], text)])),
+    )
+    setBranchUnitTexts((current) =>
+      Object.fromEntries(Object.entries(current).map(([listId, texts]) => [listId, Object.fromEntries(Object.entries(texts).filter(([other]) => other !== key))])),
+    )
+    setPriceUnitCode(target.isStockUnit ? null : target.code)
+  }
+
+  function toggleSellIn(option: UnitOption) {
+    typedSomething.current = true
+    const key = keyOf(option)
+    const off = sellInDraft.off.includes(key) ? sellInDraft.off.filter((other) => other !== key) : [...sellInDraft.off, key]
+    const next = { ...sellInDraft, off }
+    setSellInDraft(next)
+    if (key === mainKey && off.includes(key)) moveMainTo(soldOptions(next, priceOptions, mainKey)[0])
+  }
+
+  // The main price's unit always has a box: a product whose list leaves it out starts at its first unit sold.
+  const mainUnsold = sellInMode && sold.length > 0 && !sold.some((option) => keyOf(option) === mainKey)
+  useEffect(() => {
+    if (mainUnsold) moveMainTo(sold[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mainUnsold])
   const typedPrice = Number(watchedUnitPrice)
   const priceTyped = watchedUnitPrice.trim() !== '' && Number.isFinite(typedPrice) && typedPrice > 0
   const priceUnitWord = priceOption == null ? null : pricePerPack ? unitNoun(priceOption) : stockUnitLabel
@@ -1064,11 +1153,46 @@ export function ProductFormPage() {
    * price off (the product is no longer sold). A marketplace seller's price is untouched: per
    * stock unit, never cleared - its form has no such choice.
    */
-  function companyPriceFields(values: ProductFormValues): { unitPriceUnit?: string; clearUnitPrice?: boolean } {
+  function companyPriceFields(values: ProductFormValues): {
+    unitPrice?: number
+    unitPriceUnit?: string
+    clearUnitPrice?: boolean
+    sellIn?: string[]
+    unitPrices?: Record<string, number>
+  } {
     if (!showsSellingPrice || requiresSellingPrice) return {}
+    if (sellInMode) return sellInFields(values)
     if (pricesByBranch) return pricePerPack && priceOption ? { unitPriceUnit: priceOption.code } : {}
     if (values.unitPrice.trim() === '') return isEdit && product?.unitPrice != null ? { clearUnitPrice: true } : {}
     return pricePerPack && priceOption ? { unitPriceUnit: priceOption.code } : {}
+  }
+
+  /**
+   * Sell in (V123): the units it is sold in, and its prices. The main price is the main unit's box; left blank with
+   * another box typed, the first typed one becomes the main price, so a price typed only per portion still sells.
+   */
+  function sellInFields(values: ProductFormValues): ReturnType<typeof companyPriceFields> {
+    const sellIn = sellInList(sellInDraft, sold)
+    if (pricesByBranch) return { sellIn, ...(pricePerPack && priceOption ? { unitPriceUnit: priceOption.code } : {}) }
+    let main = priceOption
+    let mainPrice = typedMoney(values.unitPrice)
+    if (mainPrice == null) {
+      const first = sold.find((option) => typedMoney(unitPriceTexts[keyOf(option)]) != null)
+      if (first) {
+        main = first
+        mainPrice = typedMoney(unitPriceTexts[keyOf(first)])
+      }
+    }
+    if (mainPrice == null || main == null) {
+      return { sellIn, unitPrices: {}, ...(isEdit && product?.unitPrice != null ? { clearUnitPrice: true } : {}) }
+    }
+    const texts = main === priceOption ? unitPriceTexts : { ...unitPriceTexts, [keyOf(main)]: '' }
+    return {
+      sellIn,
+      unitPrice: mainPrice,
+      unitPriceUnit: main.isStockUnit ? undefined : main.code,
+      unitPrices: unitPricesOut(texts, sold, keyOf(main)),
+    }
   }
 
   /**
@@ -1091,12 +1215,15 @@ export function ProductFormPage() {
   })()
 
   /** V107: the boxes for branches with their own prices - one branch of each set is enough, the set is shared. */
-  function branchPriceFields(): { branchPrices?: { branchId: string; price: number | null }[] } {
+  function branchPriceFields(): { branchPrices?: { branchId: string; price: number | null; unitPrices?: Record<string, number> }[] } {
     if (!branchPricing.on || !canChangePrices || !showsSellingPrice || requiresSellingPrice || priceGroups.length === 0) return {}
     return {
       branchPrices: priceGroups.map((group) => {
         const typed = (branchPriceValues[group.listId as string] ?? '').replace(/,/g, '').trim()
-        return { branchId: group.branches[0].id, price: typed === '' ? null : Number(typed) }
+        const price = typed === '' ? null : Number(typed)
+        // Sell in (V123): its other units' prices there, the whole set, so one cleared goes.
+        const unitPrices = sellInMode && price != null ? unitPricesOut(branchUnitTexts[group.listId as string] ?? {}, sold, mainKey) : undefined
+        return { branchId: group.branches[0].id, price, ...(unitPrices ? { unitPrices } : {}) }
       }),
     }
   }
@@ -1337,6 +1464,21 @@ export function ProductFormPage() {
       const typed = (branchPriceValues[group.listId as string] ?? '').replace(/,/g, '').trim()
       return typed !== '' && !(Number(typed) >= 0)
     })
+    // Sell in at a branch (V123): its other units' prices go with a main price there.
+    const noMainThere = sellInMode
+      ? priceGroups.find((group) => {
+          const listId = group.listId as string
+          return typedMoney(branchPriceValues[listId]) == null && Object.values(branchUnitTexts[listId] ?? {}).some((text) => typedMoney(text) != null)
+        })
+      : undefined
+    if (!badBranchPrice && noMainThere && priceOption) {
+      setSectionProblem({
+        step: 'price',
+        message: `Type the price per ${priceUnitWord ?? 'unit'} at ${noMainThere.branches[0].name} too: the other prices there go with it.`,
+      })
+      setStep('price')
+      return
+    }
     if (badBranchPrice) {
       setSectionProblem({
         step: 'price',
@@ -1549,12 +1691,21 @@ export function ProductFormPage() {
                       : `${formatMoney(Number(typed))} a ${priceUnitWord ?? 'unit'} at ${names}`
                   })
                   .join(' · ') || 'None'
-              : reviewValues.unitPrice?.trim()
-                ? `${formatMoney(Number(reviewValues.unitPrice))} a ${priceUnitWord ?? 'unit'}`
-                : 'None',
+              : sellInMode
+                ? // Sell in (V123): each unit typed for, "₦1,500 a portion · ₦70,000 a keg".
+                  sold
+                    .map((option) => {
+                      const value = typedMoney(keyOf(option) === mainKey ? reviewValues.unitPrice : unitPriceTexts[keyOf(option)])
+                      return value == null ? null : `${formatMoney(value)} a ${option.isStockUnit ? (stockUnitLabel ?? 'unit') : unitNoun(option)}`
+                    })
+                    .filter(Boolean)
+                    .join(' · ') || 'None'
+                : reviewValues.unitPrice?.trim()
+                  ? `${formatMoney(Number(reviewValues.unitPrice))} a ${priceUnitWord ?? 'unit'}`
+                  : 'None',
             empty: pricesByBranch
               ? priceGroups.every((group) => (branchPriceValues[group.listId as string] ?? '').trim() === '')
-              : !reviewValues.unitPrice?.trim(),
+              : !reviewValues.unitPrice?.trim() && !(sellInMode && sold.some((option) => typedMoney(unitPriceTexts[keyOf(option)]) != null)),
           },
         ]
       : []),
@@ -1993,19 +2144,21 @@ export function ProductFormPage() {
           id="units"
           current={shownStep}
           title="Units"
-          description="What you count it in, and the packs and measures it comes in. Read it as one sentence: “Bag contains 50 kg.”"
+          description={showsSellingPrice && !requiresSellingPrice ? 'How you measure it. Prices come on the next step.' : 'How you measure it.'}
         >
         <div>
           <div className="flex flex-col gap-4">
-            <div>
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            {/* Grouped (SELL_IN_UNITS_PLAN.md, owner 2026-12-20): a grey box per idea, headings, no numbers - the
+                form's steps are already numbered-feeling, and the boxes needn't be filled in order. */}
+            <div className={UNIT_BOX} data-unit-box="stock">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 {/* A locked stock unit is rendered as text, not a <select>, so there is no
                     control for this label to point at — pointing it at a hidden input would send
                     a screen reader somewhere invisible. */}
                 <span className="flex items-center">
                 <label
                   htmlFor={stockUnitLocked ? undefined : 'unitOfMeasure'}
-                  className="block text-sm font-medium text-neutral-700"
+                  className={UNIT_BOX_HEADING}
                 >
                   {/* PACK_ENTRY_REDESIGN.md §6.1: the locked term names the concept, the
                       question names the DECISION — and it is the decision that separates "Bottle"
@@ -2017,6 +2170,7 @@ export function ProductFormPage() {
                 {/* Required for a new product (owner, 2026-11-10): every count, pack and price builds on it. An old one
                     without it still saves. Beside the label, so the box is still called "Stock unit". */}
                 {!isEdit && <RequiredTag />}
+                {!stockUnitLocked && <InfoTipButton tip={stockUnitTip} label="About the stock unit" />}
                 </span>
                 <button
                   type="button"
@@ -2026,6 +2180,11 @@ export function ProductFormPage() {
                   Can&apos;t find your unit?
                 </button>
               </div>
+              <InfoTipPanel tip={stockUnitTip}>
+                Pick the one that stays true whatever it arrives in: water is <span className="font-semibold">ml</span> whether it
+                comes as a 750 ml bottle or a 2 L keg. It can&apos;t change once stock starts moving, because every past
+                quantity is recorded in it.
+              </InfoTipPanel>
 
               {stockUnitLocked ? (
                 <>
@@ -2034,7 +2193,7 @@ export function ProductFormPage() {
                       then send `unitOfMeasure: undefined` and quietly try to clear the very field
                       that cannot change. The hidden input keeps react-hook-form's value intact. */}
                   <input type="hidden" {...register('unitOfMeasure')} />
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-2">
                     <Lock className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
                     <span className="text-sm font-medium text-neutral-700">
                       {baseOptions.find((option) => option.code === watchedStockUnitCode)?.label ||
@@ -2053,7 +2212,7 @@ export function ProductFormPage() {
                   <select
                     id="unitOfMeasure"
                     aria-required={!isEdit || undefined}
-                    className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
+                    className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
                     {...register('unitOfMeasure')}
                   >
                     <option value="">{isEdit ? 'No unit selected' : 'Choose a unit'}</option>
@@ -2074,10 +2233,7 @@ export function ProductFormPage() {
                       strand the user on a second product for the same water. Containers go in
                       Pack, where there can be many of them over time. */}
                   <p className="mt-1.5 text-xs text-neutral-500">
-                    What the amount above is <span className="font-medium text-neutral-700">measured in</span>.
-                    Pick the one that stays true whatever it arrives in: water is{' '}
-                    <span className="font-medium text-neutral-700">ml</span> whether it comes as a 750 ml
-                    bottle or a 2 L keg. Fixed once stock starts moving.
+                    Stock is kept in this. It can&apos;t change once stock starts moving.
                   </p>
                 </>
               )}
@@ -2086,6 +2242,11 @@ export function ProductFormPage() {
               )}
             </div>
 
+            <div className={UNIT_BOX} data-unit-box="pack">
+            <div className="flex items-center gap-2">
+              <h3 className={UNIT_BOX_HEADING}>Pack it comes in</h3>
+              <span className="text-xs text-neutral-500">Optional</span>
+            </div>
             {/* Pack and Units per pack — one idea, one row. Stacks at 360px. */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -2094,7 +2255,7 @@ export function ProductFormPage() {
                 </label>
                 <select
                   id="packagingUnit"
-                  className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
+                  className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none"
                   {...packRegister}
                   onChange={(event) => {
                     void packRegister.onChange(event)
@@ -2188,6 +2349,7 @@ export function ProductFormPage() {
                 )}
               </p>
             )}
+            </div>
             {/* A product's own units (UNITS_PLAN.md Parts 1-2): rice bought in bags, used in dericas. */}
             <ProductUnitsField
               draft={units}
@@ -2227,7 +2389,53 @@ export function ProductFormPage() {
               : 'What you sell one for. Leave it blank if you don’t sell this.'
           }
         >
-        {showsSellingPrice && !requiresSellingPrice && (
+        {showsSellingPrice && !requiresSellingPrice && sellInMode && stockUnitLabel && (
+          <SellInPrices
+            options={priceOptions}
+            sold={sold}
+            mainKey={mainKey}
+            stockUnitLabel={stockUnitLabel}
+            readOnly={!canChangePrices}
+            onToggle={toggleSellIn}
+            onOpenIn={(option) => {
+              typedSomething.current = true
+              setSellInDraft((draft) => ({ ...draft, opener: keyOf(option) }))
+            }}
+            single={
+              pricesByBranch
+                ? undefined
+                : {
+                    mainField: register('unitPrice'),
+                    mainText: watchedUnitPrice,
+                    mainError: errors.unitPrice?.message,
+                    hint: priceHint,
+                    texts: unitPriceTexts,
+                    onText: (key, value) => {
+                      typedSomething.current = true
+                      setUnitPriceTexts((current) => ({ ...current, [key]: value }))
+                    },
+                    costPerStockUnit,
+                  }
+            }
+            branches={
+              pricesByBranch
+                ? {
+                    columns: priceGroups.map((group) => ({
+                      listId: group.listId as string,
+                      names: group.branches.filter((branch) => productIsFor(branch.id)).map((branch) => branch.name).join(', '),
+                    })),
+                    textAt: (listId, key) => (key === mainKey ? (branchPriceValues[listId] ?? '') : (branchUnitTexts[listId]?.[key] ?? '')),
+                    onTextAt: (listId, key, value) => {
+                      typedSomething.current = true
+                      if (key === mainKey) setBranchPriceValues((current) => ({ ...current, [listId]: value }))
+                      else setBranchUnitTexts((current) => ({ ...current, [listId]: { ...(current[listId] ?? {}), [key]: value } }))
+                    },
+                  }
+                : undefined
+            }
+          />
+        )}
+        {showsSellingPrice && !requiresSellingPrice && !(sellInMode && stockUnitLabel) && (
           <>
             <div>
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-2">

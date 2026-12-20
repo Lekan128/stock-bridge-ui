@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { Check, Plus, X } from 'lucide-react'
+import { InfoTipButton, InfoTipPanel, useInfoTip } from '@/components/InfoTip'
 import type { ProductMeasure, UnitOption } from '@/features/products/types'
 import { formatNumber } from '@/features/products/unitCopy'
 
@@ -8,7 +9,11 @@ import { formatNumber } from '@/features/products/unitCopy'
  * the API's `ProductMeasures.SUGGESTED`. None comes with a size: a derica of rice and a derica of beans differ
  * (D-U3), so the kitchen weighs one.
  */
-export const SUGGESTED_MEASURES = ['Derica', 'Cup', 'Mudu', 'Congo', 'Paint', 'Custard', 'Tiya', 'Kwano', 'Plate', 'Bowl', 'Spoon', 'Ladle']
+export const SUGGESTED_MEASURES = ['Derica', 'Cup', 'Mudu', 'Congo', 'Paint', 'Custard', 'Tiya', 'Kwano', 'Plate', 'Portion', 'Bowl', 'Spoon', 'Ladle']
+
+/** One grey box per idea on the Units step (SELL_IN_UNITS_PLAN.md): headings and space, no numbers. */
+export const UNIT_BOX = 'flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 sm:p-5'
+export const UNIT_BOX_HEADING = 'block text-base font-semibold text-neutral-900'
 
 const MAX_MEASURES = 8
 const MAX_NAME = 24
@@ -118,6 +123,9 @@ export function ProductUnitsField({
   const [adding, setAdding] = useState(false)
   const [touched, setTouched] = useState<Set<string>>(new Set())
   const startId = useId()
+  const ownTip = useInfoTip()
+  const startTip = useInfoTip()
+  const countTip = useInfoTip()
   const shown = draft.measures.filter((row) => !row.hidden)
   const hidden = draft.measures.filter((row) => row.hidden)
   const taken = new Set(draft.measures.map((row) => row.name.trim().toLowerCase()))
@@ -142,9 +150,9 @@ export function ProductUnitsField({
 
   if (!stockUnitCode) {
     return (
-      <div data-product-units>
-        <h3 className="text-sm font-medium text-neutral-700">Also used in</h3>
-        <p className="mt-1 text-xs text-neutral-500">Choose what it's counted in first. Each unit is a number of it.</p>
+      <div className={UNIT_BOX} data-product-units data-unit-box="own">
+        <h3 className={UNIT_BOX_HEADING}>Your own units</h3>
+        <p className="text-xs text-neutral-500">Choose the stock unit first. Each of your own units is a number of it.</p>
       </div>
     )
   }
@@ -179,12 +187,20 @@ export function ProductUnitsField({
   ]
 
   return (
-    <div id="units" className="flex scroll-mt-24 flex-col gap-3" data-product-units>
-      <div>
-        <h3 className="text-sm font-medium text-neutral-700">Also used in</h3>
-        <p className="mt-0.5 text-xs text-neutral-500">
-          Bought in bags but used in dericas or cups? Add them here. Weigh or count one, level, and type what it holds.
-        </p>
+    <div id="units" className="flex scroll-mt-24 flex-col gap-4" data-product-units>
+    <div className={UNIT_BOX} data-unit-box="own">
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <h3 className={UNIT_BOX_HEADING}>Your own units</h3>
+          <span className="text-xs text-neutral-500">Optional</span>
+          <InfoTipButton tip={ownTip} label="About your own units" />
+        </div>
+        <InfoTipPanel tip={ownTip}>
+          Bought in bags but used in dericas, cups or portions? A derica of rice and a derica of beans hold different
+          amounts, so each product gets its own. Weigh or count one, level, once, and type what it really holds.
+          Changing it later doesn&apos;t change past records.
+        </InfoTipPanel>
+        <p className="text-xs text-neutral-500">A portion, derica, cup or mudu. Type what one holds.</p>
       </div>
 
       {shown.length > 0 && (
@@ -207,7 +223,7 @@ export function ProductUnitsField({
                       update(draft.measures.map((other) => (other.key === row.key ? { ...other, name: event.target.value } : other)))
                     }
                     onBlur={() => setTouched((current) => new Set(current).add(row.key))}
-                    className="w-32 min-w-0 rounded-md border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:w-40"
+                    className="w-32 min-w-0 rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:w-40"
                   />
                   <span aria-hidden="true" className="text-sm text-neutral-500">
                     =
@@ -227,7 +243,7 @@ export function ProductUnitsField({
                         update(draft.measures.map((other) => (other.key === row.key ? { ...other, size: event.target.value } : other)))
                       }
                       onBlur={() => setTouched((current) => new Set(current).add(row.key))}
-                      className={`w-full rounded-md border py-2 pr-10 pl-3 text-sm text-neutral-900 tabular-nums focus:ring-2 focus:outline-none ${
+                      className={`w-full rounded-md border bg-white py-2 pr-10 pl-3 text-sm text-neutral-900 tabular-nums focus:ring-2 focus:outline-none ${
                         problem ? 'border-danger-300 focus:border-danger-500 focus:ring-danger-100' : 'border-neutral-200 focus:border-primary-500 focus:ring-primary-100'
                       }`}
                     />
@@ -255,7 +271,7 @@ export function ProductUnitsField({
 
       {adding ? (
         // Our list, then the kitchen's own word: one tap adds the row, its size asked for right there.
-        <div className="rounded-md border border-neutral-200 bg-neutral-50 p-3" role="group" aria-label="Add a unit">
+        <div className="rounded-md border border-neutral-200 bg-white p-3" role="group" aria-label="Add a unit">
           <div className="flex flex-wrap gap-2">
             {SUGGESTED_MEASURES.filter((name) => !taken.has(name.toLowerCase())).map((name) => (
               <button
@@ -337,16 +353,30 @@ export function ProductUnitsField({
         </div>
       )}
 
+    </div>
+
+      {(startChoices.length > 1 || countChoices.length > 1) && (
+      <div className={UNIT_BOX} data-unit-box="recording">
+      <h3 className={UNIT_BOX_HEADING}>When recording stock</h3>
       {startChoices.length > 1 && (
         <div>
-          <label htmlFor={startId} className="mb-1.5 block text-sm font-medium text-neutral-700">
-            Stock out opens in
-          </label>
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <label htmlFor={startId} className="block text-sm font-medium text-neutral-700">
+              Stock out starts in
+            </label>
+            <InfoTipButton tip={startTip} label="About stock out starts in" />
+          </div>
+          <div className="mb-2 empty:hidden">
+            <InfoTipPanel tip={startTip}>
+              Stock out, moving stock between areas and quick mode open in this unit. Deliveries open in the pack. Anyone
+              can switch while recording; stock is still kept in {stockSymbol}.
+            </InfoTipPanel>
+          </div>
           <select
             id={startId}
             value={startChoices.some((choice) => choice.key.toLowerCase() === draft.usedIn.toLowerCase()) ? draft.usedIn : ''}
             onChange={(event) => onChange({ ...draft, usedIn: event.target.value })}
-            className="w-full rounded-md border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
+            className="w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 focus:outline-none sm:max-w-xs"
           >
             {startChoices.map((choice) => (
               <option key={choice.key || 'stock'} value={choice.key}>
@@ -354,19 +384,25 @@ export function ProductUnitsField({
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-xs text-neutral-500">
-            Stock out, moves and quick mode open in this. Stock is still kept in {stockSymbol}, and deliveries open in
-            the pack. Anyone can switch while recording.
-          </p>
+          <p className="mt-1.5 text-xs text-neutral-500">Stock out, moves and quick mode open in this.</p>
         </div>
       )}
 
       {/* The units a count opens in (owner, 2026-11-10), set once here so nobody picks them on every count. */}
       {countChoices.length > 1 && (
         <div>
-          <p id={`${startId}-count`} className="mb-1.5 text-sm font-medium text-neutral-700">
-            Count in
-          </p>
+          <div className="mb-1.5 flex items-center gap-1.5">
+            <p id={`${startId}-count`} className="text-sm font-medium text-neutral-700">
+              Count in
+            </p>
+            <InfoTipButton tip={countTip} label="About count in" />
+          </div>
+          <div className="mb-2 empty:hidden">
+            <InfoTipPanel tip={countTip}>
+              A count shows a box for each one ticked, so someone can type &ldquo;2 bags and 7 dericas&rdquo; as they see it on the
+              shelf. Anyone counting can tap another on for that count only.
+            </InfoTipPanel>
+          </div>
           <div role="group" aria-labelledby={`${startId}-count`} className="flex flex-wrap gap-1.5" data-count-in>
             {countChoices.map((choice) => {
               const on = countOn.some((other) => sameKey(other, choice.key))
@@ -386,10 +422,10 @@ export function ProductUnitsField({
               )
             })}
           </div>
-          <p className="mt-1.5 text-xs text-neutral-500">
-            A count opens with a box for each. Anyone counting can tap another on for that count.
-          </p>
+          <p className="mt-1.5 text-xs text-neutral-500">A count shows a box for each one ticked.</p>
         </div>
+      )}
+      </div>
       )}
     </div>
   )
