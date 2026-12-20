@@ -42,13 +42,13 @@ import {
   stockUnitSymbol,
 } from '@/features/products/unitCopy'
 import type { Product, StockMovement } from '@/features/products/types'
-import { buildPackOption } from '@/features/products/unitSet'
+import { buildPackOption, productsOwnUnits, unitOptionsForProduct } from '@/features/products/unitSet'
 import { VendorsTab } from '@/features/products/vendors/components/VendorsTab'
 import { isAppError } from '@/types/api'
 import { PriceHistory } from '@/features/selling/components/PriceHistory'
 import { SoldThisMonth } from '@/features/selling/sales/SoldThisMonth'
 import { formatMoney } from '@/features/selling/money'
-import { perStockUnitEcho, sellingPriceText } from '@/features/selling/priceText'
+import { perStockUnitEcho, sellInPricesText, sellingPriceText } from '@/features/selling/priceText'
 import { useBranchPrices, type PriceFields } from '@/features/selling/branchPrices'
 import { PricesByBranch } from '@/features/selling/PricesByBranch'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
@@ -409,6 +409,10 @@ export function ProductDetailPage() {
    * nothing to add to — see `unitCopy.formatPackCostEcho`.
    */
   const packOption = buildPackOption(product, stockUnitText, unitOfMeasureOptions)
+  // Sell in (V123): each unit's price where the person is working, when it sells in more than one.
+  const sellInLine = showsSellingPrice
+    ? sellInPricesText(branchPrices.atWorking(product), productsOwnUnits(unitOptionsForProduct(product, unitOfMeasureOptions)), stockUnitText)
+    : null
   const unitPricePackEcho = formatPackCostEcho(product.unitPrice, packOption)
   const costPricePackEcho = formatPackCostEcho(product.costPrice, packOption)
 
@@ -627,6 +631,7 @@ export function ProductDetailPage() {
                       {perStockUnitEcho(product, stockUnitText, packOption) ?? unitPricePackEcho}
                     </span>
                   )}
+                  {sellInLine && <span className="block text-xs text-neutral-600">Sells in: {sellInLine}</span>}
                   <PriceHistory productId={product.id} stockUnit={stockUnitText} />
                 </DetailRow>
               )}

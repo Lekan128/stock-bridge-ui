@@ -45,6 +45,9 @@ export interface CatalogRow {
   usedInUnit?: string | null
   /** The units a count of it opens in (V84). Absent: the default. */
   countIn?: string[] | null
+  /** V123: the units it is sold in and its own prices per unit, so an offline sale opens in Portion at its price. */
+  sellIn?: string[] | null
+  unitPrices?: Record<string, number> | null
   /** When each area last counted it, a branch's only area too, and as typed (2026-11-10). */
   counts?: { areaId: string; at: string; countedAs?: { unit: string; quantity: number }[] }[] | null
   /** Made here, not kept in stock (V90). Absent on rows synced before it: false. */

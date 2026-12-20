@@ -216,7 +216,7 @@ await check('new product: its units, where stock-outs start and what it is count
   await units.getByRole('button', { name: 'Add a unit' }).click()
   await units.getByRole('group', { name: 'Add a unit' }).getByRole('button', { name: 'Derica', exact: true }).click()
   await units.getByLabel(/^How much one Derica holds/).fill('6')
-  await units.getByLabel('Stock out starts in').selectOption({ label: 'Derica' })
+  await units.getByLabel('Stock out starts in', { exact: true }).selectOption({ label: 'Derica' })
   const countIn = units.getByRole('group', { name: 'Count in' })
   const derica = countIn.getByRole('button', { name: /^Derica$/ })
   // Counted in Derica only: untick the others that a count opens in by itself.
@@ -233,7 +233,7 @@ await check('new product: its units, where stock-outs start and what it is count
   await toUnits()
   await units.getByRole('heading', { name: 'Your own units' }).waitFor()
   assert((await units.getByLabel(/^How much one Derica holds/).inputValue()) === '6', 'Derica not kept')
-  assert((await units.getByLabel('Stock out starts in').inputValue()) === 'Derica', 'stock out not kept in Derica')
+  assert((await units.getByLabel('Stock out starts in', { exact: true }).inputValue()) === 'Derica', 'stock out not kept in Derica')
   const after = await pressed()
   assert(JSON.stringify(after) === JSON.stringify(before), `counted in ${JSON.stringify(after)}, was ${JSON.stringify(before)}`)
 })

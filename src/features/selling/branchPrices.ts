@@ -5,20 +5,26 @@ import type { Branch } from '@/features/branches/types'
 import type { BranchListPrice, Product } from '@/features/products/types'
 
 /** The three price fields every price text reads. */
-export type PriceFields = Pick<Product, 'unitPrice' | 'unitPriceEntered' | 'unitPriceEnteredUnit'>
+export type PriceFields = Pick<Product, 'unitPrice' | 'unitPriceEntered' | 'unitPriceEnteredUnit' | 'unitPrices'>
 type Priced = PriceFields & { branchPrices?: BranchListPrice[] }
 
-const NO_PRICE: PriceFields = { unitPrice: null, unitPriceEntered: undefined, unitPriceEnteredUnit: undefined }
+const NO_PRICE: PriceFields = { unitPrice: null, unitPriceEntered: undefined, unitPriceEnteredUnit: undefined, unitPrices: undefined }
 
 /**
  * A product's price in one branch's prices (BRANCH_PRICES_PLAN.md, V107; owner 2026-11-21): its row there, or no price
  * there yet. `listId` undefined is the one price every branch uses with the switch off.
  */
 export function priceInList(product: Priced, listId: string | undefined): PriceFields {
-  if (!listId) return { unitPrice: product.unitPrice, unitPriceEntered: product.unitPriceEntered, unitPriceEnteredUnit: product.unitPriceEnteredUnit }
+  if (!listId) return { unitPrice: product.unitPrice, unitPriceEntered: product.unitPriceEntered, unitPriceEnteredUnit: product.unitPriceEnteredUnit, unitPrices: product.unitPrices }
   const own = product.branchPrices?.find((price) => price.priceListId === listId)
   if (!own) return NO_PRICE
-  return { unitPrice: own.unitPrice, unitPriceEntered: own.unitPriceEntered ?? undefined, unitPriceEnteredUnit: own.unitPriceEnteredUnit ?? undefined }
+  return {
+    unitPrice: own.unitPrice,
+    unitPriceEntered: own.unitPriceEntered ?? undefined,
+    unitPriceEnteredUnit: own.unitPriceEnteredUnit ?? undefined,
+    // V123: the branch's own prices per unit.
+    unitPrices: own.unitPrices ?? undefined,
+  }
 }
 
 /** One set of prices and the open branches that use it - branches sharing prices are one group. */

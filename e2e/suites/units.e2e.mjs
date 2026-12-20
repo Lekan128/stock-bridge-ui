@@ -110,7 +110,7 @@ await check('the product form: Add a unit → Derica 0.6 kg, Cup 0.2 kg; stock-o
   await units.getByText('Type a number above 0.').waitFor()
   await cup.fill('0.2')
   await units.getByText('g and t work out by themselves.').waitFor({ timeout: 5000 }).catch(() => {})
-  await units.getByLabel('Stock out starts in').selectOption({ label: 'Derica' })
+  await units.getByLabel('Stock out starts in', { exact: true }).selectOption({ label: 'Derica' })
   // Counted in: nothing chosen yet, so a count opens in the bag and the derica.
   const countIn = units.getByRole('group', { name: 'Count in' })
   for (const [name, on] of [[/^Bag/, 'true'], [/^kg$/, 'false'], [/^Derica$/, 'true'], [/^Cup$/, 'false']]) {

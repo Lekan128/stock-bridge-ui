@@ -1,7 +1,7 @@
 import type { Product, UnitOption, UnitOfMeasureOption } from '@/features/products/types'
 import { parseMoneyInput } from '@/features/selling/money'
 import { formatNumber, pluraliseUnitNoun, stockUnitWord, unitNoun } from '@/features/products/unitCopy'
-import { productsOwnUnits, resolveUnitSymbol, stockUnitOption, unitOptionsForProduct } from '@/features/products/unitSet'
+import { productsOwnUnits, resolveUnitSymbol, stockUnitOption, unitKey, unitOptionsForProduct } from '@/features/products/unitSet'
 
 /**
  * One line of a sale being put together (`SELLING_PRICE_PLAN.md` §6.1). Kept as a draft on the
@@ -31,14 +31,45 @@ export function unitsFor(product: Product, catalogue: UnitOfMeasureOption[]): Un
 }
 
 /**
- * The unit a new line opens in: the one its usual price was typed per ("5,000 a carton" opens as 1
- * carton at 5,000, not 1 piece at 208.33), else the stock unit.
+ * The units it is sold in (V123, SELL_IN_UNITS_PLAN.md), in the order set on the product - what a line's unit
+ * dropdown lists. None set: every unit, as before. `keep`: a line already in a unit that isn't sold in any more keeps
+ * it in the list, so the dropdown still says what it is.
+ */
+export function sellOptions(product: Pick<Product, 'sellIn'>, options: UnitOption[], keep?: UnitOption): UnitOption[] {
+  const chosen = (product.sellIn ?? [])
+    .map((key) => options.find((option) => unitKey(option).toLowerCase() === key.toLowerCase()))
+    .filter((option): option is UnitOption => option != null)
+  if (chosen.length === 0) return options
+  return keep && !chosen.some((option) => option.label === keep.label) ? [...chosen, keep] : chosen
+}
+
+/**
+ * The unit a new line opens in: the first it is sold in (V123); else the one its usual price was typed per
+ * ("5,000 a carton" opens as 1 carton at 5,000, not 1 piece at 208.33); else the stock unit.
  */
 export function openingUnit(product: Product, options: UnitOption[]): UnitOption {
+  const sold = sellOptions(product, options)
+  if ((product.sellIn ?? []).length > 0 && sold.length > 0) return sold[0]
   return (
     options.find((option) => !option.isStockUnit && option.code === product.unitPriceEnteredUnit) ??
     stockUnitOption(options)
   )
+}
+
+/** A price typed for one of this unit (V123): "KEG:10" at 70,000. Undefined: worked out from the main price. */
+export function ownPrice(product: Pick<Product, 'unitPrices'>, option: UnitOption): number | undefined {
+  const prices = product.unitPrices
+  if (!prices) return undefined
+  const key = unitKey(option).toLowerCase()
+  const found = Object.entries(prices).find(([other]) => other.toLowerCase() === key)
+  return found ? found[1] : undefined
+}
+
+/** Whether the main price was typed per this unit - per the stock unit when typed per none. */
+export function isMainPriceUnit(product: Pick<Product, 'unitPriceEntered' | 'unitPriceEnteredUnit'>, option: UnitOption): boolean {
+  return product.unitPriceEntered != null && product.unitPriceEnteredUnit
+    ? option.code === product.unitPriceEnteredUnit
+    : option.isStockUnit
 }
 
 export function optionOf(line: SaleLine, options: UnitOption[]): UnitOption {
@@ -46,13 +77,15 @@ export function optionOf(line: SaleLine, options: UnitOption[]): UnitOption {
 }
 
 /**
- * The usual price for one of `option`: exactly as typed when it was typed per this unit, else the
- * per-stock-unit price times the unit's size, to the kobo. Null when the product has no price.
+ * The usual price for one of `option`: exactly as typed when it was typed per this unit; else its own price (V123);
+ * else the per-stock-unit price times the unit's size, to the kobo. Null when the product has no price.
  */
 export function usualPrice(product: Product, option: UnitOption): number | null {
   if (product.unitPriceEntered != null && !option.isStockUnit && product.unitPriceEnteredUnit === option.code) {
     return product.unitPriceEntered
   }
+  const own = ownPrice(product, option)
+  if (own != null) return own
   if (product.unitPrice == null) return null
   return Math.round(product.unitPrice * option.factorToStockUnit * 100) / 100
 }
@@ -64,6 +97,9 @@ const parse = parseMoneyInput
  * of a "₦5,000 a carton" product are ₦5,000, not 24 × ₦208.33 = ₦4,999.92. Null with no price.
  */
 export function usualAmount(product: Product, option: UnitOption, options: UnitOption[], quantity: number): number | null {
+  // Its own price (V123): a keg at 70,000 is 70,000 a keg, whatever the portions come to.
+  const own = isMainPriceUnit(product, option) ? undefined : ownPrice(product, option)
+  if (own != null) return Math.round(own * quantity * 100) / 100
   const typedUnit =
     product.unitPriceEntered != null && product.unitPriceEnteredUnit
       ? options.find((o) => !o.isStockUnit && o.code === product.unitPriceEnteredUnit)
