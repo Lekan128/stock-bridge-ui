@@ -173,12 +173,16 @@ export function SellInPrices({
                     : `${formatMoney(-profit)} less than you pay`
               const label = `${currencySign()} per ${word(option)}`
               return (
-                <li key={key} className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-3">
-                  <div className="sm:w-40 sm:shrink-0 sm:pt-2">
+                <li key={key} className="grid grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1.5 sm:grid-cols-[10rem_minmax(0,20rem)_auto]">
+                  <div className="sm:pt-2">
                     <span className="block text-sm font-medium text-neutral-900">{chipLabel(option)}</span>
                     <span className="block text-xs text-neutral-500">{sizeLine(option)}</span>
                   </div>
-                  <div className="flex-1 sm:max-w-xs">
+                  {/* On a phone the tag sits beside the unit's name; wider, it follows the box. */}
+                  <div className="justify-self-end sm:order-last sm:justify-self-start sm:pt-1.5">
+                    {sold.length > 1 && tag(option, index)}
+                  </div>
+                  <div className="col-span-2 sm:col-span-1">
                     {isMain ? (
                       <TextField
                         label={label}
@@ -206,7 +210,6 @@ export function SellInPrices({
                       />
                     )}
                   </div>
-                  <div className="sm:pt-1.5">{sold.length > 1 && tag(option, index)}</div>
                 </li>
               )
             })}
