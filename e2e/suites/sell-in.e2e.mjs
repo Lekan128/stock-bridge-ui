@@ -3,8 +3,9 @@
 //   1. The Price step: a "Sell in" chip for each unit, a price box for each one sold; a blank box shows its worked-out
 //      price. Turning the litre off moves the main price to the next unit, worked out. The till opens in Portion.
 //   2. The product page says each unit's price.
-//   3. Record a sale: stew opens as 1 Portion at ₦1,500; the unit list is only the units sold in (no L); Big portion is
-//      ₦2,500 at its own price; one cash sale takes 0.55 L off the 50 L.
+//   3. Record a sale: Stew drops down only the units it sells in (no L), Portion first at ₦1,500; Big portion is
+//      ₦2,500 at its own price and its own line; one cash sale takes 0.55 L off the 50 L. A line switched to a unit
+//      another line is in joins it.
 import { chromium } from 'playwright'
 import { randomUUID } from 'node:crypto'
 import { execSync } from 'node:child_process'
@@ -145,22 +146,42 @@ await check('the product page says each unit it sells in, at its price', async (
   await page.screenshot({ path: SHOTS + '3-product-page.png', fullPage: true })
 })
 
-await check('Record a sale: stew opens as a portion at ₦1,500; only the units it sells in; a big portion at its own price', async () => {
+await check('Record a sale: Stew drops down only the units it sells in; a portion at ₦1,500, a big portion at its own ₦2,500', async () => {
   await page.goto(`${UI}/app/sell`)
-  const add = page.getByRole('list', { name: 'Tap to add' }).getByRole('button', { name: /^Add Stew/ })
-  await add.waitFor({ timeout: 20000 })
-  await add.getByText('₦1,500').waitFor()
-  await add.click()
-  const unit = page.getByLabel('Unit for Stew')
-  await unit.waitFor()
-  assert((await unit.inputValue()) === 'Portion', `opens in ${await unit.inputValue()}`)
-  const offered = await unit.locator('option').allTextContents()
-  assert(JSON.stringify(offered) === JSON.stringify(['Portion', 'Keg of 10 L', 'Big portion']), `offered ${JSON.stringify(offered)}`)
+  const grid = page.getByRole('list', { name: 'Tap to add' })
+  // Sold in several units (Look 9, 2026-12-21): the product opens its unit list instead of adding.
+  const opener = grid.getByRole('button', { name: /^Stew: pick a unit, 3 units/ })
+  await opener.waitFor({ timeout: 20000 })
+  await grid.getByText('₦1,500 a portion').waitFor()
+  await opener.click({ position: { x: 12, y: 10 } })
+  const menu = page.getByRole('group', { name: 'Stew units' })
+  await menu.waitFor()
+  const offered = (await menu.getByRole('button').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label'))))
+  assert(
+    JSON.stringify(offered) === JSON.stringify(['Add Stew, Portion, ₦1,500', 'Add Stew, Keg of 10 L, ₦70,000', 'Add Stew, Big portion, ₦2,500']),
+    `offered ${JSON.stringify(offered)}`,
+  )
+  await page.screenshot({ path: SHOTS + '4a-unit-list.png' })
+  await menu.getByRole('button', { name: /^Add Stew, Portion/ }).click()
+  await menu.waitFor({ state: 'detached' })
+  const units = page.getByLabel(/^Unit for Stew/)
+  await units.first().waitFor()
+  assert((await units.first().inputValue()) === 'Portion', `added as ${await units.first().inputValue()}`)
   await page.getByRole('group', { name: 'Paid with, ₦1,500' }).waitFor()
-  // A second line in a big portion: tap again, then switch it.
-  await unit.selectOption('Big portion')
-  await page.getByRole('group', { name: 'Paid with, ₦2,500' }).waitFor()
-  await add.click()
+  // The portion is now a card on Stew: tapping it is one more portion, not the list.
+  await grid.getByRole('button', { name: 'One more Stew, Portion, 1 in the sale' }).waitFor()
+  // A big portion is its own line, at its own price, and comes to the front.
+  await opener.click({ position: { x: 12, y: 10 } })
+  await menu.getByRole('button', { name: /^Add Stew, Big portion/ }).click()
+  await page.getByRole('group', { name: 'Paid with, ₦4,000' }).waitFor()
+  assert((await units.count()) === 2, `${await units.count()} Stew lines`)
+  await grid.getByRole('button', { name: 'One more Stew, Big portion, 1 in the sale' }).waitFor()
+  await grid.getByText('+ 1 portion').waitFor()
+  // Escape closes the list without adding.
+  await opener.click({ position: { x: 12, y: 10 } })
+  await menu.waitFor()
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'detached' })
   await page.getByRole('group', { name: 'Paid with, ₦4,000' }).waitFor()
   await page.screenshot({ path: SHOTS + '4-sale.png' })
 })
@@ -179,6 +200,24 @@ await check('one cash sale takes 0.55 L off the 50 L, at no "below usual"', asyn
   assert(JSON.stringify(rows) === JSON.stringify(['7142.86|7142.86', '7500.00|7500.00']), `lines ${JSON.stringify(rows)}`)
 })
 
+await check('a line switched to a unit another line is in joins it: two Stew portions, one line', async () => {
+  await page.getByRole('button', { name: 'Next sale' }).click()
+  const grid = page.getByRole('list', { name: 'Tap to add' })
+  const opener = grid.getByRole('button', { name: /^Stew: pick a unit/ })
+  const menu = page.getByRole('group', { name: 'Stew units' })
+  await opener.click({ position: { x: 12, y: 10 } })
+  await menu.getByRole('button', { name: /^Add Stew, Portion/ }).click()
+  await menu.waitFor({ state: 'detached' })
+  await opener.click({ position: { x: 12, y: 10 } })
+  await menu.getByRole('button', { name: /^Add Stew, Big portion/ }).click()
+  await page.getByRole('group', { name: 'Paid with, ₦4,000' }).waitFor()
+  await page.getByLabel('Unit for Stew · Big portion').selectOption('Portion')
+  await page.getByRole('group', { name: 'Paid with, ₦3,000' }).waitFor()
+  const units = page.getByLabel(/^Unit for Stew/)
+  assert((await units.count()) === 1, `${await units.count()} Stew lines`)
+  assert((await page.getByLabel('How many Stew · Portion').inputValue()) === '2', 'not 2 portions')
+})
+
 await check('a second phone gets the units from the feed: stew opens as a portion there too', async () => {
   const other = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const login = (
@@ -190,8 +229,9 @@ await check('a second phone gets the units from the feed: stew opens as a portio
   await other.addInitScript(([rt]) => localStorage.setItem('sb.refreshToken', rt), [login.tokens.refreshToken])
   const phone = await other.newPage()
   await phone.goto(`${UI}/app/sell`)
-  const add = phone.getByRole('list', { name: 'Tap to add' }).getByRole('button', { name: /^Add Stew/ })
-  await add.getByText('₦1,500').waitFor({ timeout: 30000 })
+  const grid = phone.getByRole('list', { name: 'Tap to add' })
+  await grid.getByRole('button', { name: /^Stew: pick a unit/ }).waitFor({ timeout: 30000 })
+  await grid.getByText('₦1,500 a portion').waitFor()
   await phone.screenshot({ path: SHOTS + '5-other-phone.png' })
   await other.close()
 })
