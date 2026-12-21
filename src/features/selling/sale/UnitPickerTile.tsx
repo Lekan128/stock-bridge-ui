@@ -11,7 +11,8 @@ const MENU_WIDTH_PX = { phone: 220, wide: 248 }
 export const UNIT_MENU_CLOSE_MS = 160
 
 /**
- * A product sold in more than one unit, on the till (Look 9, owner 2026-12-21): the same size as every other product.
+ * A product sold in more than one unit, on the till (Look 9, owner 2026-12-21): as compact as any other product; a row
+ * grows only for a unit card, and every product in it grows with it (2026-12-21: no empty space that is always there).
  * Once a unit of it is in the sale, that unit sits in it as a card - tap the card for one more of it. Behind the card,
  * an edge peeks out for each other unit in the sale, and a blue line names them. Tap anywhere else on the product and
  * its units drop down from it; picking one adds it, the list shrinks back into the product and the card pops to the
@@ -93,7 +94,7 @@ export function UnitPickerTile({
     <li data-unit-open={open || undefined} className={`relative ${open ? 'z-30' : ''}`}>
       <div
         ref={tileRef}
-        className={`relative h-28 rounded-2xl border transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.97] lg:h-[7.5rem] ${
+        className={`relative h-full min-h-14 rounded-2xl border transition-[transform,background-color,border-color,box-shadow] duration-150 active:scale-[0.97] lg:min-h-[4.75rem] ${
           open && !closing
             ? 'border-primary-700 bg-white shadow-[0_0_0_1px_var(--color-primary-700)]'
             : total > 0
@@ -111,7 +112,7 @@ export function UnitPickerTile({
           onClick={onToggle}
           className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         />
-        <div className="pointer-events-none absolute inset-0 flex flex-col gap-0.5 p-2 lg:p-2.5">
+        <div className="pointer-events-none relative flex h-full flex-col gap-0.5 px-2.5 py-2 lg:px-3 lg:py-2.5">
           <div className="flex items-start justify-between gap-1">
             <span className="line-clamp-2 text-sm leading-tight font-medium text-neutral-900 lg:text-[0.95rem]">{product.name}</span>
             <ChevronDown
@@ -145,11 +146,8 @@ export function UnitPickerTile({
               </button>
             </span>
           ) : (
-            <span className="flex flex-col">
-              <span className="text-[0.7rem] text-neutral-500">{options.length} units</span>
-              <span className="truncate text-xs text-neutral-600 tabular-nums lg:text-sm">
-                {openingPrice != null ? `${formatMoney(openingPrice)} a ${unitWord(product, opening, 1, catalogue)}` : 'No price'}
-              </span>
+            <span className="truncate text-xs text-neutral-600 tabular-nums lg:text-sm">
+              {openingPrice != null ? `${formatMoney(openingPrice)} a ${unitWord(product, opening, 1, catalogue)}` : 'No price'}
             </span>
           )}
         </div>

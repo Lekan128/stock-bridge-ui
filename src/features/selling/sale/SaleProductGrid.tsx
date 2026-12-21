@@ -186,8 +186,6 @@ export function SaleProductGrid({
     const options = unitsFor(priced, basket.catalogue)
     return { product, priced, options, sold: sellOptions(priced, options) }
   })
-  // Every product the same size (owner, 2026-12-21): as tall as one with a unit card, once any is sold in several.
-  const tall = tiles.some((tile) => tile.sold.length > 1)
 
   return (
     <section data-tour="sale-grid" aria-label="Products" className="flex min-w-0 flex-col gap-2">
@@ -270,9 +268,8 @@ export function SaleProductGrid({
                   onClick={() => pick(product)}
                   data-tour={`product-${product.sku}`}
                   aria-label={`Add ${product.name}${count > 0 ? `, ${count} in the sale` : ''}`}
-                  className={`relative flex w-full flex-col justify-between gap-1 rounded-2xl border px-2.5 py-2 text-left transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.97] lg:px-3 lg:py-2.5 ${
-                    tall ? 'h-28 lg:h-[7.5rem]' : 'min-h-14 lg:min-h-[4.75rem]'
-                  } ${count > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'}`}
+                  // As tall as its row (a row grows for a unit card): every product in a row the same size.
+                  className={`relative flex h-full min-h-14 w-full flex-col justify-between gap-1 rounded-2xl border px-2.5 py-2 text-left transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.97] lg:min-h-[4.75rem] lg:px-3 lg:py-2.5 ${count > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'}`}
                 >
                   <span className="line-clamp-2 text-sm leading-tight font-medium text-neutral-900 lg:text-[0.95rem]">{product.name}</span>
                   <span className="flex items-baseline justify-between gap-1">
