@@ -7,6 +7,7 @@ import { StartInQuickMode } from '@/features/quick/StartInQuickMode'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { EmailVerificationBanner } from '@/features/profile/components/EmailVerificationBanner'
 import { Sidebar } from '@/layouts/Sidebar'
+import { TalkToUsProvider } from '@/features/talkToUs/TalkToUsProvider'
 import { Topbar } from '@/layouts/Topbar'
 import { SupportSessionBanner } from '@/features/onboarding/SupportSessionBanner'
 import { IosInstallHint } from '@/pwa/IosInstallHint'
@@ -72,6 +73,7 @@ export function AppLayout() {
 
   return (
     <BranchProvider>
+    <TalkToUsProvider>
     <div className="flex h-screen overflow-hidden bg-neutral-50">
       <Sidebar
         collapsed={till ? !tillMenuOpen : collapsed}
@@ -112,6 +114,7 @@ export function AppLayout() {
         </Suspense>
       )}
     </div>
+    </TalkToUsProvider>
     </BranchProvider>
   )
 }

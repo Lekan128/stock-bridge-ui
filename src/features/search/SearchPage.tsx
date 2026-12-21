@@ -1,7 +1,7 @@
 import { useGroupSettings } from '@/features/products/groups/useProductGroups'
 import { useShareSettings } from '@/features/share/useShareSettings'
 import { keepPreviousData, useQueries } from '@tanstack/react-query'
-import { ChevronRight, FileText, LayoutGrid, Package, Plus, Search, Settings, Truck, X } from 'lucide-react'
+import { ChevronRight, FileText, LayoutGrid, MessageCircle, Package, Plus, Search, Settings, Truck, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
@@ -12,6 +12,8 @@ import { stockUnitLabel, unitOptionsForProduct } from '@/features/products/unitS
 import { RECORD_FINDERS, SHOWN_PER_GROUP, looksLikeOrderNumber, type RecordFinder, type SearchHit } from '@/features/search/finders'
 import { matchScore } from '@/features/search/match'
 import { EXTRA_PAGES, MENU_PAGE_WORDS } from '@/features/search/searchIndex'
+import { useTalkToUs } from '@/features/talkToUs/TalkToUsContext'
+import { REPLY_PROMISE, RESPONDER } from '@/features/talkToUs/talkToUs'
 import { useSellingSettings } from '@/features/selling/useSellingSettings'
 import { SETTING_LINE_IDS, SETTING_LINES, type SettingLineId, type SettingLineInfo } from '@/features/settings/settingsLines'
 import { StatePill } from '@/features/settings/parts'
@@ -63,6 +65,7 @@ export function SearchPage() {
   // Share products' pages show only while it's on (§9.8).
   const { on: sharingOn } = useShareSettings()
   const { on: groupsOn } = useGroupSettings()
+  const talk = useTalkToUs()
   const finders = RECORD_FINDERS.filter((finder) => finder.canUse(access))
   const results = useQueries({
     queries: finders.map((finder) => ({
@@ -254,6 +257,23 @@ export function SearchPage() {
               <Plus className="h-4 w-4" aria-hidden="true" />
               Add a product called “{query}”
             </Link>
+          )}
+          {talk && (
+            <div className="mt-2 flex w-full flex-col items-start gap-2.5 border-t border-neutral-200 pt-4">
+              <p className="text-neutral-700">
+                Can’t find it? It may not be in Procurepaddy yet. Tell us what you need; {RESPONDER} replies {REPLY_PROMISE}.
+              </p>
+              <a
+                href={talk.whatsAppHref(`I searched for “${query}” and found nothing.`)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent-700 px-4 text-sm font-semibold text-white hover:bg-accent-800"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                WhatsApp us
+              </a>
+              <p className="text-xs text-neutral-600">Opens WhatsApp with “{query}” already typed.</p>
+            </div>
           )}
         </div>
       )}

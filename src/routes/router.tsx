@@ -273,6 +273,7 @@ const UsersPage = lazy(() => import('@/pages/UsersPage').then((m) => ({ default:
 const RolesPage = lazy(() => import('@/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const SearchPage = lazy(() => import('@/features/search/SearchPage').then((m) => ({ default: m.SearchPage })))
+const TalkToUsPage = lazy(() => import('@/features/talkToUs/TalkToUsPage').then((m) => ({ default: m.TalkToUsPage })))
 const CompanySettingsPage = lazy(() =>
   import('@/pages/CompanySettingsPage').then((m) => ({
     default: m.CompanySettingsPage,
@@ -353,6 +354,9 @@ const VendorApplicationPage = lazy(() =>
 )
 // The founding setup queue (LANDING_PAGE_PLAN.md, step 4): every landing-page setup request,
 // answered on WhatsApp within 5 minutes.
+const AdminMessagesPage = lazy(() =>
+  import('@/features/admin/messages/AdminMessagesPage').then((m) => ({ default: m.AdminMessagesPage })),
+)
 const AdminSetupRequestsPage = lazy(() =>
   import('@/features/admin/setupRequests/AdminSetupRequestsPage').then((m) => ({
     default: m.AdminSetupRequestsPage,
@@ -1240,6 +1244,8 @@ export function AppRoutes() {
             who can't change a line sees On or Off and who sets it. */}
           <Route path="settings" element={<SettingsPage />} />
           <Route path="search" element={<SearchPage />} />
+          {/* Talk to us, written: for anyone who can't use WhatsApp. Everyone in the workspace, like Search. */}
+          <Route path="talk-to-us" element={<TalkToUsPage />} />
           <Route
             path="company/branches"
             element={
@@ -1303,6 +1309,7 @@ export function AppRoutes() {
           {/* Procurepaddy's setup requests: shops that booked a founding setup on the landing
               page, waiting for a WhatsApp reply. Speed to lead is the whole point of the screen. */}
           <Route path="setup-requests" element={<AdminSetupRequestsPage />} />
+          <Route path="messages" element={<AdminMessagesPage />} />
           <Route path="first-week" element={<AdminFirstWeekPage />} />
           <Route path="visitor-demos" element={<AdminVisitorDemosPage />} />
           <Route path="currencies" element={<AdminCurrenciesPage />} />
