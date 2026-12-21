@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, Clock, Columns3, TriangleAlert } from 'lucide-react'
+import { ArrowRight, CircleCheck, Clock, Columns3, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { EmptyState } from '@/components/EmptyState'
@@ -59,6 +59,9 @@ export function ImportReviewPage() {
   const { session, loading, error, apply, refetch, refresh } = useImportSession(sessionId)
   const [filter, setFilter] = useState<RowFilter>('ALL')
   const [filterChosen, setFilterChosen] = useState(false)
+  // Opened with something to fix: the rows stay on screen once it is all fixed, rather than giving way to the green
+  // summary under the reader's hands - they look over what they fixed and press Continue (owner, 2026-12-21).
+  const [fixing, setFixing] = useState(false)
   const [page, setPage] = useState(0)
   const [showAllColumns, setShowAllColumns] = useState(false)
   const [showCleanRows, setShowCleanRows] = useState(false)
@@ -70,16 +73,16 @@ export function ImportReviewPage() {
   const [checkingLinkedPacks, setCheckingLinkedPacks] = useState(false)
   const [linkedPacks, setLinkedPacks] = useState<ImportLinkedPack[]>([])
 
-  // A file that has become clean shows every row, whatever filter it opened on. One that opened
-  // with something to fix starts on "Issues", and once the last fix lands the filter control goes
-  // away with the counters — leaving "See all N rows" asking for issues and finding none.
+  // A file that opens clean shows every row, whatever filter it opened on. One that opened with
+  // something to fix starts on "Issues" and stays as it is once the last fix lands (`fixing`): the
+  // row just fixed stays put, and Continue moves on - never the page by itself.
   const sessionClean =
     session != null &&
     !session.needsMapping &&
     session.errorCount === 0 &&
     session.warningCount === 0 &&
     session.unresolvedValues.every((value) => value.resolution != null)
-  const rowFilter: RowFilter = sessionClean ? 'ALL' : filter
+  const rowFilter: RowFilter = sessionClean && !fixing ? 'ALL' : filter
 
   const {
     rows,
@@ -92,13 +95,23 @@ export function ImportReviewPage() {
 
   const mutations = useRowMutations(sessionId, { applyRow, applySession: apply })
 
+  // A column shown for something to fix stays for the rest of the visit: the price just corrected
+  // must not vanish with its warning (owner, 2026-12-21) - the reader checks what they fixed.
+  const [keptColumns, setKeptColumns] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    if (!session) return
+    const shown = visibleFields(session.fields, rows).map((field) => field.key)
+    setKeptColumns((kept) => (shown.every((key) => kept.has(key)) ? kept : new Set([...kept, ...shown])))
+  }, [session, rows])
+
   // "Issues" is the default view when there is anything to act on, "All" when there isn't —
   // nobody scrolls three hundred rows looking for red (spec §9.3).
   useEffect(() => {
     if (!session || filterChosen) return
     setFilter(session.errorCount > 0 || session.warningCount > 0 ? 'ISSUES' : 'ALL')
+    setFixing(!sessionClean)
     setFilterChosen(true)
-  }, [session, filterChosen])
+  }, [session, filterChosen, sessionClean])
 
   if (loading) {
     return (
@@ -251,7 +264,10 @@ export function ImportReviewPage() {
   const canContinue = session.errorCount === 0 && !session.needsMapping && !priceQuestionOpen
   // The stock sheet's Ref is how the server recognises a row; it means nothing on screen.
   const displayableFields = session.fields.filter((field) => !HIDDEN_FIELD_KEYS.includes(field.key))
-  const fields = showAllColumns ? displayableFields : visibleFields(displayableFields, rows)
+  const autoFields = visibleFields(displayableFields, rows)
+  const fields = showAllColumns
+    ? displayableFields
+    : displayableFields.filter((field) => autoFields.includes(field) || keptColumns.has(field.key))
   // An upload that was already in review when `UNIT_UX_CONTRACT.md` §5.1/§5.2's column renames
   // deployed holds the old keys in its stored rows, so every cell below comes back empty. It
   // expires within two days and heals itself; what it must not do is heal itself silently, with
@@ -278,7 +294,7 @@ export function ImportReviewPage() {
 
       {!rowsLoading && !rowsError && rows.length > 0 && (
         <>
-          {isMobile && isClean ? (
+          {isMobile && isClean && !fixing ? (
             <CleanRowList fields={fields} rows={rows} />
           ) : isMobile ? (
             <RowIssueCards
@@ -389,7 +405,7 @@ export function ImportReviewPage() {
           <>
             {/* With the price question open, "all rows look good" would contradict it: the rows are
                 read again once it is answered. */}
-            {isClean && priceQuestionOpen ? null : isClean ? (
+            {isClean && priceQuestionOpen ? null : isClean && !fixing ? (
               <>
                 <CleanFileSummary
                   session={session}
@@ -452,6 +468,13 @@ export function ImportReviewPage() {
                 <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                 {copy.review.retention}
               </p>
+
+              {fixing && isClean && !priceQuestionOpen && (
+                <p role="status" className="flex items-center gap-1.5 text-sm font-medium text-accent-700">
+                  <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                  {copy.review.allFixed}
+                </p>
+              )}
 
               {!canContinue && (
                 <p role="status" className="flex items-center gap-1.5 text-sm text-danger-700">
