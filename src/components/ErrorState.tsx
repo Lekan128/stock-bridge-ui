@@ -4,6 +4,7 @@ import { isNetworkMessage } from '@/api/createApiClient'
 import { Button } from '@/components/Button'
 import { Spinner } from '@/components/Spinner'
 import { useRetry } from '@/hooks/useRetry'
+import { useTalkToUs } from '@/features/talkToUs/TalkToUsContext'
 
 export interface ErrorStateProps {
   title?: string
@@ -47,6 +48,20 @@ export function ErrorState({
   const network = isNetworkMessage(message)
   const heading = title ?? (network ? NETWORK_TITLE : DEFAULT_TITLE)
   const Icon = network ? CloudOff : TriangleAlert
+  // Inside the workspace a real failure offers the team on WhatsApp, with what they saw already typed (owner,
+  // 2026-12-21). A dropped connection doesn't: nothing is broken, and the chat would need the network too.
+  const talk = useTalkToUs()
+  const stuck =
+    talk && !network ? (
+      <a
+        href={talk.whatsAppHref(`I see this: “${message || heading}”.`)}
+        target="_blank"
+        rel="noreferrer"
+        className="text-sm font-semibold whitespace-nowrap text-neutral-800 underline hover:text-neutral-950"
+      >
+        Still stuck? WhatsApp us
+      </a>
+    ) : null
 
   if (variant === 'inline') {
     return (
@@ -78,6 +93,7 @@ export function ErrorState({
           </button>
         )}
         {action}
+        {stuck}
       </div>
     )
   }
@@ -95,7 +111,7 @@ export function ErrorState({
       </h2>
       {message && <p className="max-w-prose text-sm text-neutral-600">{message}</p>}
       {triedAt != null && !trying && <p className="text-sm text-neutral-500">Tried again at {clock(triedAt)}.</p>}
-      {(onRetry || action) && (
+      {(onRetry || action || stuck) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {onRetry && (
             <Button variant="secondary" onClick={() => void retry()} loading={trying}>
@@ -104,6 +120,7 @@ export function ErrorState({
             </Button>
           )}
           {action}
+          {stuck}
         </div>
       )}
     </div>

@@ -40,6 +40,7 @@ const SUITES = [
   'branch-gaps',
   'areas',
   'units',
+  'sell-in',
   'product-form',
   'gadget',
   'till-empty',

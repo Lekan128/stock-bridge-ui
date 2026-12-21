@@ -138,6 +138,13 @@ export interface Product {
   /** The units a count of it opens in (V84), as unit keys. Absent or empty: its pack and its usual unit. */
   countIn?: string[]
   /**
+   * V123 (SELL_IN_UNITS_PLAN.md): the units it is sold in, as unit keys, the first what a sale opens in. Absent or
+   * empty: every unit.
+   */
+  sellIn?: string[]
+  /** V123: a price typed for one of a unit other than the main price's, by unit key ("KEG:10": 70000). */
+  unitPrices?: Record<string, number>
+  /**
    * When each area of the branches the phone carries last counted it - a branch's only area too - and how it was
    * typed (2026-11-10): the count list's "Counted today". The phone's catalogue only; absent when never counted.
    */
@@ -275,7 +282,11 @@ export interface ProductFormPayload {
    * V107: its own price at branches with their own prices, typed per the main price's unit; null takes a branch
    * back to the main price. One branch of each set of prices is enough: the set is shared.
    */
-  branchPrices?: { branchId: string; price: number | null }[]
+  branchPrices?: { branchId: string; price: number | null; unitPrices?: Record<string, number> }[]
+  /** V123: the units it is sold in, the whole list, as unit keys; empty is every unit. */
+  sellIn?: string[]
+  /** V123: a price for one of each unit other than `unitPriceUnit`'s, the whole map; empty takes them off. */
+  unitPrices?: Record<string, number>
   name: string
   sku: string
   description?: string
@@ -725,4 +736,6 @@ export interface BranchListPrice {
   unitPrice: number
   unitPriceEntered?: number | null
   unitPriceEnteredUnit?: string | null
+  /** V123: its own prices per unit in this set, by unit key. */
+  unitPrices?: Record<string, number> | null
 }

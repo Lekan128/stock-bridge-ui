@@ -40,7 +40,7 @@ export function usePushState(): PushState {
 /** How long a first visit waits for the app's worker to install before saying this device can't. */
 const WORKER_WAIT_MS = 15_000
 
-async function registration(): Promise<ServiceWorkerRegistration | null> {
+export async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null
   const now = await navigator.serviceWorker.getRegistration('/').catch(() => undefined)
   if (now || !import.meta.env.PROD) return now ?? null
@@ -51,11 +51,11 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   ])
 }
 
-function supported(): boolean {
+export function supported(): boolean {
   return typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window
 }
 
-function payload(subscription: PushSubscription): PushSubscriptionPayload {
+export function payload(subscription: PushSubscription): PushSubscriptionPayload {
   const json = subscription.toJSON()
   return { endpoint: subscription.endpoint, keys: { p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' } }
 }
@@ -84,7 +84,7 @@ async function check(): Promise<void> {
   }
 }
 
-function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {
+export function keyBytes(base64Url: string): Uint8Array<ArrayBuffer> {
   const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (base64Url.length % 4)) % 4)
   const raw = atob(base64)
   const bytes = new Uint8Array(new ArrayBuffer(raw.length))

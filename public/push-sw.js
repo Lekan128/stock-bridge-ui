@@ -42,7 +42,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      const open = windows.find((client) => new URL(client.url).pathname.startsWith('/app'))
+      // A team alert (Talk to us, V124) opens in Super Admin; everything else in the workspace. Each in its own kind of
+      // window: the workspace can't open a Super Admin page, nor the other way round.
+      const area = url.pathname.startsWith('/admin') ? '/admin' : '/app'
+      const open = windows.find((client) => new URL(client.url).pathname.startsWith(area))
       if (open) {
         // Opened over whatever page they're on, in the app itself: a reload would lose a half-typed entry.
         await open.focus()

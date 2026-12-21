@@ -1,4 +1,4 @@
-import { BarChart3, Banknote, MonitorPlay, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
+import { BarChart3, Banknote, MonitorPlay, Building2, CalendarCheck, ClipboardList, Coins, Hourglass, MessageCircle, PhoneIncoming, ShoppingBag, Store, UserCog, type LucideIcon } from 'lucide-react'
 
 export interface AdminNavItem {
   path: string
@@ -10,6 +10,8 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   // First, because it is the one queue with a clock on it: every Procurepaddy setup request is
   // owed a WhatsApp reply within 5 minutes in staffed hours (LANDING_PAGE_PLAN.md, rule 5).
   { path: '/admin/setup-requests', label: 'Setup Requests', icon: PhoneIncoming },
+  // Talk to us (V124): what customers wrote in the app. Also a clock: Olalekan replies in under 2 hours.
+  { path: '/admin/messages', label: 'Messages', icon: MessageCircle },
   // Then what happens after the reply: each new shop's first week (step 5).
   { path: '/admin/first-week', label: 'First Week', icon: CalendarCheck },
   // Try the demo (TRY_THE_DEMO_PLAN.md): the visitors' own demo companies, kept out of Tenants.

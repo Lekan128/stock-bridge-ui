@@ -66,8 +66,9 @@ export function PriceHistory({ productId, stockUnit }: { productId: string; stoc
           {changes?.length === 0 && <p className="text-xs text-neutral-500">The price hasn't been changed since it was set.</p>}
           {changes && changes.length > 0 && (
             <ul className="flex flex-col gap-1.5">
-              {changes.map((change) => (
-                <li key={change.changedAt} className="text-xs text-neutral-600">
+              {/* One save can change several units' prices at the same moment (V123): the place makes the key. */}
+              {changes.map((change, index) => (
+                <li key={`${change.changedAt}-${index}`} className="text-xs text-neutral-600">
                   <span className="text-neutral-800">
                     {price(change.oldEnteredPrice, change.oldEnteredUnit, change.oldUnitPrice, stockUnit)} →{' '}
                     {price(change.newEnteredPrice, change.newEnteredUnit, change.newUnitPrice, stockUnit)}

@@ -220,6 +220,12 @@ export const EXTRA_PAGES: ExtraPage[] = [
     anyOf: [PERMISSIONS.MANAGE_BRANCHES],
   },
   {
+    path: '/app/talk-to-us',
+    label: 'Talk to us',
+    description: 'Questions, problems or ideas: WhatsApp us or write here',
+    words: ['help', 'contact', 'support', 'whatsapp', 'call', 'phone', 'complain', 'complaint', 'feedback', 'idea', 'problem', 'stuck', 'customer care'],
+  },
+  {
     path: '/app/profile',
     label: 'Your profile',
     description: 'Your details, password, emails and notifications',

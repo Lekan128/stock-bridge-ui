@@ -96,7 +96,7 @@ const page = await context.newPage()
 await check('the product form: Add a unit → Derica 0.6 kg, Cup 0.2 kg; stock-outs start in Derica', async () => {
   await page.goto(`${UI}/app/products/${rice.id}/edit#units`)
   const units = page.locator('[data-product-units]')
-  await units.getByRole('heading', { name: 'Also used in' }).waitFor()
+  await units.getByRole('heading', { name: 'Your own units' }).waitFor()
   await page.screenshot({ path: SHOTS + '1-units-empty.png', fullPage: true })
   await units.getByRole('button', { name: 'Add a unit' }).click()
   await units.getByRole('group', { name: 'Add a unit' }).getByRole('button', { name: 'Derica', exact: true }).click()
@@ -110,7 +110,7 @@ await check('the product form: Add a unit → Derica 0.6 kg, Cup 0.2 kg; stock-o
   await units.getByText('Type a number above 0.').waitFor()
   await cup.fill('0.2')
   await units.getByText('g and t work out by themselves.').waitFor({ timeout: 5000 }).catch(() => {})
-  await units.getByLabel('Stock out opens in').selectOption({ label: 'Derica' })
+  await units.getByLabel('Stock out starts in', { exact: true }).selectOption({ label: 'Derica' })
   // Counted in: nothing chosen yet, so a count opens in the bag and the derica.
   const countIn = units.getByRole('group', { name: 'Count in' })
   for (const [name, on] of [[/^Bag/, 'true'], [/^kg$/, 'false'], [/^Derica$/, 'true'], [/^Cup$/, 'false']]) {
@@ -125,7 +125,7 @@ await check('the product form: Add a unit → Derica 0.6 kg, Cup 0.2 kg; stock-o
   // The product page says them, where the rest of how it's counted is.
   await page.goto(`${UI}/app/products/${rice.id}`)
   await page.locator('[data-product-measures]').getByText('Derica = 0.6 kg · Cup = 0.2 kg').waitFor()
-  await page.getByText('Stock out opens in Derica').waitFor()
+  await page.getByText('Stock out starts in Derica').waitFor()
 })
 
 // ------------------------------------------------------------------------------------------ 2

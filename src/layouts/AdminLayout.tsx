@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useSuperAdminAuth } from '@/auth/useSuperAdminAuth'
 import { Logo } from '@/components/Logo'
@@ -16,6 +17,17 @@ const tabLinkClassName = (isActive: boolean) =>
 export function AdminLayout() {
   const { admin, logout } = useSuperAdminAuth()
   const navigate = useNavigate()
+
+  // A team alert tapped while Super Admin is open (public/push-sw.js): go to it here, without reloading.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const opened = (event: MessageEvent) => {
+      const data = event.data as { type?: string; url?: string } | null
+      if (data?.type === 'pp.push.open' && data.url?.startsWith('/admin')) navigate(data.url)
+    }
+    navigator.serviceWorker.addEventListener('message', opened)
+    return () => navigator.serviceWorker.removeEventListener('message', opened)
+  }, [navigate])
 
   async function handleLogout() {
     await logout()

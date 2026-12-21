@@ -1,8 +1,10 @@
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '@/auth/useAuth'
 import { Logo } from '@/components/Logo'
+import { useTalkToUs } from '@/features/talkToUs/TalkToUsContext'
+import { REPLY_PROMISE } from '@/features/talkToUs/talkToUs'
 import { type NavGroup, type NavItem } from '@/layouts/navConfig'
 import { useNavAccess, visibleNavGroups } from '@/layouts/navAccess'
 
@@ -127,10 +129,44 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
     ))
   }
 
+  // Talk to us, on every page (owner, 2026-12-21): at the foot of the menu, never a bubble over the page, so it can't
+  // cover the till's Charge button. WhatsApp first; the sheet says Olalekan replies in under 2 hours.
+  const talk = useTalkToUs()
+
+  function renderTalkToUs(showLabels: boolean, closeMenuFirst: boolean) {
+    if (!talk) return null
+    return (
+      <div className="border-t border-neutral-200 px-3 pt-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            if (closeMenuFirst) onCloseMobile()
+            talk.open()
+          }}
+          title={showLabels ? undefined : 'Talk to us'}
+          aria-label={showLabels ? undefined : 'Talk to us'}
+          className={`flex w-full items-center gap-3 rounded-lg border border-accent-200 bg-accent-50 text-left hover:bg-accent-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-700 ${
+            showLabels ? 'min-h-12 px-2.5 py-1.5' : 'h-11 justify-center'
+          }`}
+        >
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-700 text-white">
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          </span>
+          {showLabels && (
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold text-neutral-900">Talk to us</span>
+              <span className="truncate text-xs text-neutral-600">Reply {REPLY_PROMISE}</span>
+            </span>
+          )}
+        </button>
+      </div>
+    )
+  }
+
   function renderFooter(showLabels: boolean) {
     const tenantLabel = client?.name ?? client?.identifier ?? ''
     return (
-      <div className="mt-auto border-t border-neutral-200 px-4 py-3">
+      <div className="border-t border-neutral-200 px-4 py-3">
         {showLabels ? (
           <p className="truncate text-xs font-medium text-neutral-500" title={tenantLabel}>
             {tenantLabel}
@@ -198,6 +234,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
             </button>
           </div>
           <nav className="flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">{renderNav(showLabels)}</nav>
+          {renderTalkToUs(showLabels, false)}
           {renderFooter(showLabels)}
         </aside>
       </div>
@@ -221,6 +258,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <Logo variant="full" size={26} />
         </div>
         <nav className="flex-1 overflow-y-auto px-3 pb-3">{renderNav(true)}</nav>
+        {renderTalkToUs(true, true)}
         {renderFooter(true)}
       </aside>
     </>
