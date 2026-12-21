@@ -396,6 +396,8 @@ export const copy = {
     calculationToggle: (open: boolean) => (open ? 'Hide the working' : 'Show the working'),
     editFailed: "That change didn't save. We've put the old value back.",
     stockInLink: 'Record stock you received',
+    /** Every row fixed while the reader was on the page: the rows stay, and Continue is theirs to press (owner, 2026-12-21). */
+    allFixed: 'All fixed. Check the rows, then press Continue.',
     noIssues: 'Nothing needs attention',
     noIssuesBody: 'Every row in this file is ready to import.',
     noRows: 'No rows to show',

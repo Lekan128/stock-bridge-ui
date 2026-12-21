@@ -1,10 +1,10 @@
 import { chargeLabel, priceCharges } from '@/features/selling/charges'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MoneyInput, moneyText } from '@/features/selling/MoneyInput'
 import { Button } from '@/components/Button'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Minus, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Check, Minus, Plus, Search, X } from 'lucide-react'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { useToast } from '@/components/useToast'
@@ -17,7 +17,7 @@ import { resolveUnitSymbol, toBaseQuantity } from '@/features/products/unitSet'
 import { formatMoney } from '@/features/selling/money'
 import { PaymentButtons, type SalePaymentMethod } from '@/features/selling/sale/payment'
 import { SaleProductGrid } from '@/features/selling/sale/SaleProductGrid'
-import { lineAmount, optionOf, priceEach, sellOptions, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
+import { joinsUp, lineAmount, lineName, takenOffText, optionOf, priceEach, sellOptions, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
 import type { RecordedSale, useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { placeFigure } from '@/features/branches/areas'
@@ -28,6 +28,8 @@ import { DrawerLine, StartDayBar, useCashTill } from '@/features/selling/sale/ca
 import { useQueryClient } from '@tanstack/react-query'
 import { useBranchPrices } from '@/features/selling/branchPrices'
 import { SidePicker, type Meal } from '@/features/selling/sale/SidePicker'
+import { useJustAdded } from '@/features/selling/sale/useJustAdded'
+import { closeRows, openRow, plateRows } from '@/features/selling/sale/bandMotion'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { currencySign } from '@/utils/money'
 
@@ -85,16 +87,32 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
   const { sideCategoryIds } = useSellingPolicy()
   const isSide = (product: Product) => !!product.categoryId && sideCategoryIds.includes(product.categoryId)
   const [choosingSide, setChoosingSide] = useState<Product | null>(null)
+  // The plate "+ Same again" just added, lit for a moment (2026-12-21).
+  const [justAdded, showAdded] = useJustAdded()
+  // The unit picked from a side's unit list (2026-12-21), kept while the side's meal is chosen.
+  const [sideUnit, setSideUnit] = useState<string | undefined>(undefined)
   const meals = (): Meal[] =>
     basket.lines
       .filter((line) => !line.withKey && !isSide(line.product))
-      .map((line) => ({ key: line.key, name: line.product.name, quantity: line.quantity, sent: false, note: line.note }))
+      .map((line) => ({
+        key: line.key,
+        name: lineName(line, basket.catalogue),
+        quantity: line.quantity,
+        sent: false,
+        note: line.note,
+        withs: basket.lines.filter((side) => side.withKey === line.key).map((side) => side.product.name),
+      }))
+      // Newest first, as the sale shows them (2026-12-21).
+      .reverse()
 
-  function addProduct(product: Product) {
+  function addProduct(product: Product, unitLabel?: string) {
     const open = isSide(product) ? meals() : []
-    if (open.length === 0) basket.add(product)
-    else if (open.length === 1 && open[0].quantity === 1) basket.add(product, open[0].key)
-    else setChoosingSide(product)
+    if (open.length === 0) basket.add(product, undefined, unitLabel)
+    else if (open.length === 1 && open[0].quantity === 1) basket.add(product, open[0].key, unitLabel)
+    else {
+      setChoosingSide(product)
+      setSideUnit(unitLabel)
+    }
     // Searched for it: the search clears and stays ready for the next item (owner, 2026-11-16).
     if (term !== '') {
       setTerm('')
@@ -457,20 +475,19 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
           </>
         ) : (
           <ul
-            className={`flex flex-col divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white ${W ? 'lg:-mx-3 lg:rounded-none lg:border-0' : ''}`}
+            className={`-mx-6 flex flex-col gap-2.5 bg-neutral-200/70 py-2.5 ${W ? 'lg:-mx-4' : ''}`}
             aria-label="This sale"
           >
             {/* Newest first: what was just added sits right under the search (owner, 2026-11-16). */}
-            {counterOrder(basket.lines).map((line) => (
+            {counterOrder(basket.lines).map((line, index, ordered) => (
               <BasketLine
                 key={line.key}
                 line={line}
                 side={!!line.withKey}
-                below={
-                  line.withKey ? (
-                    <p className="text-xs text-neutral-500">with {basket.lines.find((meal) => meal.key === line.withKey)?.product.name}</p>
-                  ) : undefined
-                }
+                joined={joinsUp(ordered, index)}
+                // Newest first: the copy goes ahead of its plate in the basket, so it shows under it.
+                onRepeat={basket.lines.some((other) => other.withKey === line.key) ? () => showAdded(basket.repeat(line.key, true)) : undefined}
+                fresh={!!justAdded && (line.key === justAdded || line.withKey === justAdded)}
                 place={place}
                 catalogue={basket.catalogue}
                 canMakeUsual={canManageProducts && online && line.product.unitPrice == null}
@@ -487,14 +504,22 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
                   basket.update(line.key, patch)
                   setAskUnpriced(false)
                 }}
-                onRemove={() => {
-                  const removed = basket.remove(line.key)
-                  if (removed) {
-                    showToast(`${removed.product.name} taken off the sale.`, 'info', {
-                      action: { label: 'Undo', onAction: () => basket.restore(removed) },
-                    })
-                  }
-                }}
+                onRemove={() =>
+                  closeRows(plateRows(line.key), () => {
+                    const removed = basket.remove(line.key)
+                    if (removed) {
+                      showToast(`${takenOffText(removed)} taken off the sale.`, 'info', {
+                        action: {
+                          label: 'Undo',
+                          onAction: () => {
+                            basket.restore(removed)
+                            showAdded(line.key)
+                          },
+                        },
+                      })
+                    }
+                  })
+                }
               />
             ))}
           </ul>
@@ -545,7 +570,7 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
           onPick={(meal) => {
             // One of several of the same becomes its own plate, and the side goes with it.
             const withKey = meal && meal.quantity > 1 ? basket.splitOne(meal.key) : meal?.key
-            basket.add(choosingSide, withKey)
+            basket.add(choosingSide, withKey, sideUnit)
             setChoosingSide(null)
           }}
           onBack={() => setChoosingSide(null)}
@@ -590,6 +615,8 @@ interface BasketLineProps {
   place: Place
   /** A side on a table's bill (V99): set in under its meal. */
   side?: boolean
+  /** A side right under its meal (or another of its sides): it joins that band. */
+  joined?: boolean
   /** Under the line, on a table's bill: which meal a side goes with, the note for the kitchen. */
   below?: ReactNode
   catalogue: ReturnType<typeof useSaleBasket>['catalogue']
@@ -598,6 +625,10 @@ interface BasketLineProps {
   onMakeUsual: (on: boolean) => void
   onChange: (patch: Partial<SaleLine>) => void
   onRemove: () => void
+  /** A plate with add-ons: "+ Same again" in place of − n +. */
+  onRepeat?: () => void
+  /** Just added by "+ Same again" (or put back by Undo): it grows into place, lit a moment, and comes into view. */
+  fresh?: boolean
 }
 
 // An amount box's figure, with its commas: "1,500", "133.33".
@@ -608,7 +639,7 @@ const money = moneyText
  * change the price, for one or for the whole line, in place - and ✕. A product sold in packs says which
  * ("bottle ▾") and can switch.
  */
-export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, makeUsual, onMakeUsual, onChange, onRemove }: BasketLineProps) {
+export function BasketLine({ line, place, side, joined, below, catalogue, canMakeUsual, makeUsual, onMakeUsual, onChange, onRemove, onRepeat, fresh }: BasketLineProps) {
   const options = unitsFor(line.product, catalogue)
   const option = optionOf(line, options)
   const each = priceEach(line, option)
@@ -620,9 +651,25 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
   // A made-here item (V90) has no stock to run short of.
   const short = !line.product.madeHere && base > onRecord
   const [editingPrice, setEditingPrice] = useState(false)
+  const rowRef = useRef<HTMLLIElement>(null)
+  // "+ Same again" says "Added" for a moment, where the finger is (owner, 2026-12-21: the copy growing in below,
+  // looking just like this plate, went unnoticed).
+  const [said, setSaid] = useState(0)
+  useEffect(() => {
+    if (!said) return
+    const timer = window.setTimeout(() => setSaid(0), 1000)
+    return () => window.clearTimeout(timer)
+  }, [said])
+  useLayoutEffect(() => {
+    if (fresh && rowRef.current) openRow(rowRef.current, !joined)
+    // Only when it arrives: `joined` is read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh])
   // The box can be emptied to type a new number; a blank or 0 snaps back to the line's quantity.
   const [qtyText, setQtyText] = useState<string | null>(null)
-  const name = line.product.name
+  // Sold in several units: the line says which ("Mango · kg", "Mango · Bag of 30 kg"), so two lines of one product
+  // never read as a mistake (2026-12-21).
+  const name = lineName(line, catalogue)
   const changed = usual != null && each != null && Math.abs(usual - each) >= 0.005
   // "crate", not "crate of 12 pieces": the line's price must fit beside its ✕ (walk-through, 2026-11-17).
   const unitWord = option.isStockUnit ? null : option.label.split(' ')[0].toLowerCase()
@@ -647,9 +694,20 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
           </button>
   )
   return (
-    <li className={`flex min-w-0 flex-col gap-1.5 px-3 py-2.5 ${editingPrice ? 'bg-neutral-50' : ''} ${side ? 'border-l-2 border-neutral-200 bg-neutral-50/60 pl-6' : ''}`}>
+    // Each item a white band, split from the next by a thick grey gap (owner, 2026-12-21, "Sale list F": the lines ran
+    // together; no boxes, no colours). A meal's sides sit in its band, under it, behind a thin line.
+    <li
+      ref={rowRef}
+      data-line-key={line.key}
+      data-with-key={line.withKey}
+      className={`relative flex min-w-0 flex-col ${side ? 'gap-1 py-2 pr-4 pl-8' : 'gap-1.5 px-4 py-3'} ${joined ? '-mt-2.5' : ''} ${fresh ? 'animate-just-added' : ''} ${
+        editingPrice ? 'bg-neutral-50' : 'bg-white'
+      }`}
+    >
+      {joined && <span aria-hidden="true" className="absolute inset-x-4 top-0 border-t border-neutral-200" />}
       <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 truncate text-base font-medium text-neutral-900">{name}</p>
+        {/* An add-on is a size smaller, and sits in its meal's band: that says what it goes with (owner, 2026-12-21). */}
+        <p className={`min-w-0 truncate font-medium text-neutral-900 ${side ? 'text-sm' : 'text-base'}`}>{name}</p>
         {/* The line's total opens the price too, with Total ready to type - it's the number tapped (owner, 2026-11-17). */}
         {amount != null ? (
           <button
@@ -664,7 +722,7 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
                 box?.select()
               }, 0)
             }}
-            className="shrink-0 rounded-sm text-base font-semibold text-neutral-900 tabular-nums underline decoration-neutral-300 decoration-dashed underline-offset-4 hover:decoration-neutral-500"
+            className={`shrink-0 rounded-sm font-semibold text-neutral-900 tabular-nums underline decoration-neutral-300 decoration-dashed underline-offset-4 hover:decoration-neutral-500 ${side ? 'text-sm' : 'text-base'}`}
           >
             {formatMoney(amount)}
           </button>
@@ -673,46 +731,72 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
         )}
       </div>
       <div className="flex min-w-0 items-center gap-2">
-        <div className="flex shrink-0 items-center rounded-full bg-neutral-100">
+        {/* A plate with add-ons is one plate (owner, 2026-12-21): no − n +, which would leave its add-ons shared by
+            several; "+ Same again" copies the plate with its add-ons instead. */}
+        {onRepeat && line.quantity === 1 ? (
           <button
             type="button"
-            aria-label={`Fewer ${name}`}
-            disabled={line.quantity <= 1}
+            aria-label={`Same again: another ${name} with its add-ons`}
             onClick={() => {
-              setQtyText(null)
-              onChange({ quantity: line.quantity - 1 })
+              onRepeat()
+              setSaid(Date.now())
             }}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-800 hover:bg-neutral-200 disabled:opacity-30 lg:h-9 lg:w-9"
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:h-9 ${
+              said ? 'bg-primary-50 text-primary-700' : 'bg-neutral-100 text-neutral-800 hover:bg-neutral-200'
+            }`}
           >
-            <Minus className="h-4 w-4" aria-hidden="true" />
+            {said ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+            {/* The same width either way, so the ✕ beside it never moves. */}
+            <span className="inline-grid text-left">
+              <span className={`col-start-1 row-start-1 ${said ? 'invisible' : ''}`}>Same again</span>
+              <span className={`col-start-1 row-start-1 ${said ? '' : 'invisible'}`}>Added</span>
+            </span>
+            <span className="sr-only" aria-live="polite">
+              {said ? `Another ${name} added` : ''}
+            </span>
           </button>
-          <label htmlFor={`sale-qty-${line.key}`} className="sr-only">
-            How many {name}
-          </label>
-          <input
-            id={`sale-qty-${line.key}`}
-            inputMode="numeric"
-            value={qtyText ?? String(line.quantity)}
-            onChange={(event) => {
-              setQtyText(event.target.value)
-              const value = Math.floor(Number(event.target.value))
-              if (event.target.value.trim() !== '' && Number.isFinite(value) && value >= 1) onChange({ quantity: value })
-            }}
-            onBlur={() => setQtyText(null)}
-            className="h-9 w-9 rounded-md bg-transparent text-center text-base font-semibold text-neutral-900 tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
-          <button
-            type="button"
-            aria-label={`More ${name}`}
-            onClick={() => {
-              setQtyText(null)
-              onChange({ quantity: line.quantity + 1 })
-            }}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-800 hover:bg-neutral-200 lg:h-9 lg:w-9"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
+        ) : (
+          <div className="flex shrink-0 items-center rounded-full bg-neutral-100">
+            <button
+              type="button"
+              aria-label={`Fewer ${name}`}
+              disabled={line.quantity <= 1}
+              onClick={() => {
+                setQtyText(null)
+                onChange({ quantity: line.quantity - 1 })
+              }}
+              className={`flex items-center justify-center rounded-full text-neutral-800 hover:bg-neutral-200 disabled:opacity-30 ${side ? 'h-9 w-9 lg:h-8 lg:w-8' : 'h-11 w-11 lg:h-9 lg:w-9'}`}
+            >
+              <Minus className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <label htmlFor={`sale-qty-${line.key}`} className="sr-only">
+              How many {name}
+            </label>
+            <input
+              id={`sale-qty-${line.key}`}
+              inputMode="numeric"
+              value={qtyText ?? String(line.quantity)}
+              onChange={(event) => {
+                setQtyText(event.target.value)
+                const value = Math.floor(Number(event.target.value))
+                if (event.target.value.trim() !== '' && Number.isFinite(value) && value >= 1) onChange({ quantity: value })
+              }}
+              onBlur={() => setQtyText(null)}
+              className={`w-9 rounded-md bg-transparent text-center font-semibold text-neutral-900 tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-500 ${side ? 'h-8 text-sm' : 'h-9 text-base'}`}
+            />
+            <button
+              type="button"
+              aria-label={`More ${name}`}
+              onClick={() => {
+                setQtyText(null)
+                onChange({ quantity: line.quantity + 1 })
+              }}
+              className={`flex items-center justify-center rounded-full text-neutral-800 hover:bg-neutral-200 ${side ? 'h-9 w-9 lg:h-8 lg:w-8' : 'h-11 w-11 lg:h-9 lg:w-9'}`}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {sellOptions(line.product, options, option).length > 1 && (
           <>
             <label htmlFor={`sale-unit-${line.key}`} className="sr-only">
@@ -737,7 +821,7 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
           type="button"
           aria-label={`Remove ${name}`}
           onClick={onRemove}
-          className="ml-auto flex h-11 w-9 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-danger-700 lg:h-9"
+          className={`ml-auto flex w-9 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-danger-700 ${side ? 'h-9 lg:h-8' : 'h-11 lg:h-9'}`}
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
