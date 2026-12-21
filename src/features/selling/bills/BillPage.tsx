@@ -1,5 +1,6 @@
 import { SidePicker, type Meal } from '@/features/selling/sale/SidePicker'
 import { useJustAdded } from '@/features/selling/sale/useJustAdded'
+import { closeRows, plateRows } from '@/features/selling/sale/bandMotion'
 import { MoneyInput } from '@/features/selling/MoneyInput'
 import { chargeLabel } from '@/features/selling/charges'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -434,14 +435,22 @@ export function BillPage() {
                     makeUsual={false}
                     onMakeUsual={() => {}}
                     onChange={(patch) => basket.update(line.key, patch)}
-                    onRemove={() => {
-                      const removed = basket.remove(line.key)
-                      if (removed) {
-                        showToast(`${takenOffText(removed)} taken off.`, 'info', {
-                          action: { label: 'Undo', onAction: () => basket.restore(removed) },
-                        })
-                      }
-                    }}
+                    onRemove={() =>
+                      closeRows(plateRows(line.key), () => {
+                        const removed = basket.remove(line.key)
+                        if (removed) {
+                          showToast(`${takenOffText(removed)} taken off.`, 'info', {
+                            action: {
+                              label: 'Undo',
+                              onAction: () => {
+                                basket.restore(removed)
+                                showAdded(line.key)
+                              },
+                            },
+                          })
+                        }
+                      })
+                    }
                     below={
                       <LineExtras
                         branchId={branch.id}

@@ -188,10 +188,10 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
   /**
    * "+ Same again" on a plate that has add-ons (owner, 2026-12-21): a copy of the plate with each of its add-ons, as a
    * plate of its own next to it - the way tills repeat an item with its modifiers (Aloha's Repeat Item, Lightspeed's
-   * Duplicate). Counting the plate up instead would leave "2 Jollof" with one Coleslaw: whose is it? Returns the
-   * copy's key.
+   * Duplicate). Counting the plate up instead would leave "2 Jollof" with one Coleslaw: whose is it? The copy shows
+   * under its plate: `before` puts it ahead of it in the basket, for a list shown newest first. Returns the copy's key.
    */
-  function repeat(key: string): string {
+  function repeat(key: string, before = false): string {
     const plate = lines.find((line) => line.key === key)
     if (!plate) return key
     const copyKey = crypto.randomUUID()
@@ -201,8 +201,10 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
         { ...plate, key: copyKey, quantity: 1, problem: undefined },
         ...sides.map((side) => ({ ...side, key: crypto.randomUUID(), withKey: copyKey, problem: undefined })),
       ]
-      const last = Math.max(all.findIndex((line) => line.key === key), ...sides.map((side) => all.indexOf(side)))
-      return [...all.slice(0, last + 1), ...copy, ...all.slice(last + 1)]
+      const at = before
+        ? Math.min(all.findIndex((line) => line.key === key), ...sides.map((side) => all.indexOf(side)))
+        : Math.max(all.findIndex((line) => line.key === key), ...sides.map((side) => all.indexOf(side))) + 1
+      return [...all.slice(0, at), ...copy, ...all.slice(at)]
     })
     return copyKey
   }

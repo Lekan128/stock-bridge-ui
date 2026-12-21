@@ -1,10 +1,10 @@
 import { chargeLabel, priceCharges } from '@/features/selling/charges'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MoneyInput, moneyText } from '@/features/selling/MoneyInput'
 import { Button } from '@/components/Button'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Minus, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Check, Minus, Plus, Search, X } from 'lucide-react'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { useToast } from '@/components/useToast'
@@ -29,6 +29,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useBranchPrices } from '@/features/selling/branchPrices'
 import { SidePicker, type Meal } from '@/features/selling/sale/SidePicker'
 import { useJustAdded } from '@/features/selling/sale/useJustAdded'
+import { closeRows, openRow, plateRows } from '@/features/selling/sale/bandMotion'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { currencySign } from '@/utils/money'
 
@@ -484,7 +485,8 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
                 line={line}
                 side={!!line.withKey}
                 joined={joinsUp(ordered, index)}
-                onRepeat={basket.lines.some((other) => other.withKey === line.key) ? () => showAdded(basket.repeat(line.key)) : undefined}
+                // Newest first: the copy goes ahead of its plate in the basket, so it shows under it.
+                onRepeat={basket.lines.some((other) => other.withKey === line.key) ? () => showAdded(basket.repeat(line.key, true)) : undefined}
                 fresh={!!justAdded && (line.key === justAdded || line.withKey === justAdded)}
                 place={place}
                 catalogue={basket.catalogue}
@@ -502,14 +504,22 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
                   basket.update(line.key, patch)
                   setAskUnpriced(false)
                 }}
-                onRemove={() => {
-                  const removed = basket.remove(line.key)
-                  if (removed) {
-                    showToast(`${takenOffText(removed)} taken off the sale.`, 'info', {
-                      action: { label: 'Undo', onAction: () => basket.restore(removed) },
-                    })
-                  }
-                }}
+                onRemove={() =>
+                  closeRows(plateRows(line.key), () => {
+                    const removed = basket.remove(line.key)
+                    if (removed) {
+                      showToast(`${takenOffText(removed)} taken off the sale.`, 'info', {
+                        action: {
+                          label: 'Undo',
+                          onAction: () => {
+                            basket.restore(removed)
+                            showAdded(line.key)
+                          },
+                        },
+                      })
+                    }
+                  })
+                }
               />
             ))}
           </ul>
@@ -617,7 +627,7 @@ interface BasketLineProps {
   onRemove: () => void
   /** A plate with add-ons: "+ Same again" in place of − n +. */
   onRepeat?: () => void
-  /** Just added by "+ Same again": lit for a moment, and brought into view if it is off the screen. */
+  /** Just added by "+ Same again" (or put back by Undo): it grows into place, lit a moment, and comes into view. */
   fresh?: boolean
 }
 
@@ -642,8 +652,18 @@ export function BasketLine({ line, place, side, joined, below, catalogue, canMak
   const short = !line.product.madeHere && base > onRecord
   const [editingPrice, setEditingPrice] = useState(false)
   const rowRef = useRef<HTMLLIElement>(null)
+  // "+ Same again" says "Added" for a moment, where the finger is (owner, 2026-12-21: the copy growing in below,
+  // looking just like this plate, went unnoticed).
+  const [said, setSaid] = useState(0)
   useEffect(() => {
-    if (fresh) rowRef.current?.scrollIntoView({ block: 'nearest' })
+    if (!said) return
+    const timer = window.setTimeout(() => setSaid(0), 1000)
+    return () => window.clearTimeout(timer)
+  }, [said])
+  useLayoutEffect(() => {
+    if (fresh && rowRef.current) openRow(rowRef.current, !joined)
+    // Only when it arrives: `joined` is read then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh])
   // The box can be emptied to type a new number; a blank or 0 snaps back to the line's quantity.
   const [qtyText, setQtyText] = useState<string | null>(null)
@@ -678,6 +698,8 @@ export function BasketLine({ line, place, side, joined, below, catalogue, canMak
     // together; no boxes, no colours). A meal's sides sit in its band, under it, behind a thin line.
     <li
       ref={rowRef}
+      data-line-key={line.key}
+      data-with-key={line.withKey}
       className={`relative flex min-w-0 flex-col ${side ? 'gap-1 py-2 pr-4 pl-8' : 'gap-1.5 px-4 py-3'} ${joined ? '-mt-2.5' : ''} ${fresh ? 'animate-just-added' : ''} ${
         editingPrice ? 'bg-neutral-50' : 'bg-white'
       }`}
@@ -715,11 +737,23 @@ export function BasketLine({ line, place, side, joined, below, catalogue, canMak
           <button
             type="button"
             aria-label={`Same again: another ${name} with its add-ons`}
-            onClick={onRepeat}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-neutral-100 px-4 text-sm font-semibold text-neutral-800 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:h-9"
+            onClick={() => {
+              onRepeat()
+              setSaid(Date.now())
+            }}
+            className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 lg:h-9 ${
+              said ? 'bg-primary-50 text-primary-700' : 'bg-neutral-100 text-neutral-800 hover:bg-neutral-200'
+            }`}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Same again
+            {said ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+            {/* The same width either way, so the ✕ beside it never moves. */}
+            <span className="inline-grid text-left">
+              <span className={`col-start-1 row-start-1 ${said ? 'invisible' : ''}`}>Same again</span>
+              <span className={`col-start-1 row-start-1 ${said ? '' : 'invisible'}`}>Added</span>
+            </span>
+            <span className="sr-only" aria-live="polite">
+              {said ? `Another ${name} added` : ''}
+            </span>
           </button>
         ) : (
           <div className="flex shrink-0 items-center rounded-full bg-neutral-100">

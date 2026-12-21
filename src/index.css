@@ -162,11 +162,11 @@
   animation: linked-to 4s ease-out;
 }
 
-/* A plate just copied by "+ Same again" (owner, 2026-12-21: show it was added, nothing that moves): the same light
-   blue as a linked-to setting, for a moment, then back to white. */
+/* A plate just copied by "+ Same again" (owner, 2026-12-21: growing in alone went unnoticed): it grows in (bandMotion)
+   lit the same light blue as a linked-to setting, then back to white. */
 @keyframes just-added {
   0%,
-  45% {
+  40% {
     background-color: var(--color-primary-50);
   }
   100% {
@@ -174,7 +174,7 @@
   }
 }
 .animate-just-added {
-  animation: just-added 1.6s ease-out;
+  animation: just-added 1.3s ease-out;
 }
 
 /* The till's unit list (owner, 2026-12-21: "smoothly, with physics", fast, never leaving you wondering where something
