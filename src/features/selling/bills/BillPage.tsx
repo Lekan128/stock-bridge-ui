@@ -22,7 +22,7 @@ import type { SalePaymentMethod } from '@/features/selling/sale/paymentMethod'
 import { SaleProductGrid } from '@/features/selling/sale/SaleProductGrid'
 import { BasketLine } from '@/features/selling/sale/SaleBasketEditor'
 import { TransferAccountChooser } from '@/features/selling/sale/TransferAccounts'
-import { lineAmount, optionOf, unitsFor, type SaleLine } from '@/features/selling/sale/saleLine'
+import { joinsUp, lineAmount, optionOf, unitsFor, type SaleLine } from '@/features/selling/sale/saleLine'
 import { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useSellingNav } from '@/features/selling/sellingNav'
@@ -395,14 +395,16 @@ export function BillPage() {
                 <span>{formatMoney(newTotal)}</span>
               </p>
             )}
-            <ul className="flex flex-col divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white lg:-mx-3 lg:rounded-none lg:border-0" aria-label="New items">
-              {orderedNew(basket.lines).map((line) => {
+            <ul className="flex flex-col gap-2" aria-label="New items">
+              {orderedNew(basket.lines).map((line, index, ordered) => {
                 const meal = line.withKey ? mealName(line.withKey, sent, basket.lines) : undefined
                 return (
                   <BasketLine
                     key={line.key}
                     line={line}
                     side={!!line.withKey}
+                    withSides={joinsUp(ordered, index + 1)}
+                    joined={joinsUp(ordered, index)}
                     place={{ branchId: branch.id, areaId: areaOf(line.product.id) }}
                     catalogue={basket.catalogue}
                     canMakeUsual={false}

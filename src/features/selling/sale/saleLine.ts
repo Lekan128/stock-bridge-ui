@@ -152,3 +152,11 @@ export function quantityText(line: SaleLine, catalogue: UnitOfMeasureOption[]): 
   return `${formatNumber(line.quantity)} ${unitWord(line.product, option, line.quantity, catalogue)}`
 }
 
+
+/** Whether the line at `index` is a side right under its meal or another of that meal's sides: it shares their card. */
+export function joinsUp(lines: SaleLine[], index: number): boolean {
+  const line = lines[index]
+  const above = lines[index - 1]
+  if (!line?.withKey || !above) return false
+  return above.key === line.withKey || above.withKey === line.withKey
+}

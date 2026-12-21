@@ -17,7 +17,7 @@ import { resolveUnitSymbol, toBaseQuantity } from '@/features/products/unitSet'
 import { formatMoney } from '@/features/selling/money'
 import { PaymentButtons, type SalePaymentMethod } from '@/features/selling/sale/payment'
 import { SaleProductGrid } from '@/features/selling/sale/SaleProductGrid'
-import { lineAmount, optionOf, priceEach, sellOptions, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
+import { joinsUp, lineAmount, optionOf, priceEach, sellOptions, unitsFor, usualPrice, type SaleLine } from '@/features/selling/sale/saleLine'
 import type { RecordedSale, useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { placeFigure } from '@/features/branches/areas'
@@ -462,15 +462,17 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
           </>
         ) : (
           <ul
-            className={`flex flex-col divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white ${W ? 'lg:-mx-3 lg:rounded-none lg:border-0' : ''}`}
+            className="flex flex-col gap-2"
             aria-label="This sale"
           >
             {/* Newest first: what was just added sits right under the search (owner, 2026-11-16). */}
-            {counterOrder(basket.lines).map((line) => (
+            {counterOrder(basket.lines).map((line, index, ordered) => (
               <BasketLine
                 key={line.key}
                 line={line}
                 side={!!line.withKey}
+                withSides={joinsUp(ordered, index + 1)}
+                joined={joinsUp(ordered, index)}
                 below={
                   line.withKey ? (
                     <p className="text-xs text-neutral-500">with {basket.lines.find((meal) => meal.key === line.withKey)?.product.name}</p>
@@ -595,6 +597,10 @@ interface BasketLineProps {
   place: Place
   /** A side on a table's bill (V99): set in under its meal. */
   side?: boolean
+  /** Its sides follow it: the card stays open at the bottom so they sit in it with their meal. */
+  withSides?: boolean
+  /** A side right under its meal (or another of its sides): it joins that card. */
+  joined?: boolean
   /** Under the line, on a table's bill: which meal a side goes with, the note for the kitchen. */
   below?: ReactNode
   catalogue: ReturnType<typeof useSaleBasket>['catalogue']
@@ -613,7 +619,7 @@ const money = moneyText
  * change the price, for one or for the whole line, in place - and ✕. A product sold in packs says which
  * ("bottle ▾") and can switch.
  */
-export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, makeUsual, onMakeUsual, onChange, onRemove }: BasketLineProps) {
+export function BasketLine({ line, place, side, withSides, joined, below, catalogue, canMakeUsual, makeUsual, onMakeUsual, onChange, onRemove }: BasketLineProps) {
   const options = unitsFor(line.product, catalogue)
   const option = optionOf(line, options)
   const each = priceEach(line, option)
@@ -654,7 +660,13 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
           </button>
   )
   return (
-    <li className={`flex min-w-0 flex-col gap-1.5 px-3 py-2.5 ${editingPrice ? 'bg-neutral-50' : ''} ${side ? 'border-l-2 border-neutral-200 bg-neutral-50/60 pl-6' : ''}`}>
+    // Each item its own card (owner, 2026-12-21: the lines ran together); a meal's sides sit in its card, under it.
+    <li
+      className={`relative flex min-w-0 flex-col gap-1.5 border-x border-neutral-200 px-3 py-2.5 ${side ? 'pl-6' : ''} ${
+        joined ? '-mt-2' : 'rounded-t-xl border-t'
+      } ${withSides ? '' : 'rounded-b-xl border-b'} ${editingPrice ? 'bg-neutral-50' : side ? 'bg-neutral-50' : 'bg-white'}`}
+    >
+      {joined && <span aria-hidden="true" className="absolute inset-x-3 top-0 border-t border-dashed border-neutral-200" />}
       <div className="flex items-baseline justify-between gap-3">
         <p className="min-w-0 truncate text-base font-medium text-neutral-900">{name}</p>
         {/* The line's total opens the price too, with Total ready to type - it's the number tapped (owner, 2026-11-17). */}
