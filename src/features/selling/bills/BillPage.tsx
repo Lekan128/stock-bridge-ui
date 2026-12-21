@@ -1,4 +1,5 @@
 import { SidePicker, type Meal } from '@/features/selling/sale/SidePicker'
+import { useJustAdded } from '@/features/selling/sale/useJustAdded'
 import { MoneyInput } from '@/features/selling/MoneyInput'
 import { chargeLabel } from '@/features/selling/charges'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -22,7 +23,7 @@ import type { SalePaymentMethod } from '@/features/selling/sale/paymentMethod'
 import { SaleProductGrid } from '@/features/selling/sale/SaleProductGrid'
 import { BasketLine } from '@/features/selling/sale/SaleBasketEditor'
 import { TransferAccountChooser } from '@/features/selling/sale/TransferAccounts'
-import { joinsUp, lineAmount, optionOf, unitsFor, type SaleLine } from '@/features/selling/sale/saleLine'
+import { joinsUp, lineAmount, lineName, takenOffText, optionOf, unitsFor, type SaleLine } from '@/features/selling/sale/saleLine'
 import { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useSellingNav } from '@/features/selling/sellingNav'
@@ -111,15 +112,36 @@ export function BillPage() {
   const [term, setTerm] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const [choosing, setChoosing] = useState<{ product: Product; lineKey?: string; unitLabel?: string } | null>(null)
+  // The plate "+ Same again" just added, lit for a moment (2026-12-21).
+  const [justAdded, showAdded] = useJustAdded()
 
+  // What is with a plate already, sent or new: it tells two plates of the same apart in "goes with" (2026-12-21).
+  const withsOf = (key: string) => [
+    ...live.filter((line) => line.withKey === key).map((line) => line.productName),
+    ...basket.lines.filter((line) => line.withKey === key).map((line) => line.product.name),
+  ]
   function mealsFor(sideAreaId: string | undefined): Meal[] {
     const sameKitchen = (productId: string) => !sideAreaId || areaOf(productId) === sideAreaId
     const sentMeals: Meal[] = live
       .filter((line) => !line.withKey && !sideCategoryIds.includes(line.categoryId ?? '') && sameKitchen(line.productId))
-      .map((line) => ({ key: line.lineKey, name: line.productName, quantity: Number(line.enteredQuantity ?? line.quantity), sent: true, note: line.note }))
+      .map((line) => ({
+        key: line.lineKey,
+        name: line.productName,
+        quantity: Number(line.enteredQuantity ?? line.quantity),
+        sent: true,
+        note: line.note,
+        withs: withsOf(line.lineKey),
+      }))
     const newMeals: Meal[] = basket.lines
       .filter((line) => !line.withKey && !isSide(line.product) && sameKitchen(line.product.id))
-      .map((line) => ({ key: line.key, name: line.product.name, quantity: line.quantity, sent: false, note: line.note }))
+      .map((line) => ({
+        key: line.key,
+        name: lineName(line, basket.catalogue),
+        quantity: line.quantity,
+        sent: false,
+        note: line.note,
+        withs: withsOf(line.key),
+      }))
     return [...sentMeals, ...newMeals]
   }
   function add(product: Product, unitLabel?: string) {
@@ -395,7 +417,7 @@ export function BillPage() {
                 <span>{formatMoney(newTotal)}</span>
               </p>
             )}
-            <ul className="flex flex-col gap-2" aria-label="New items">
+            <ul className="-mx-6 flex flex-col gap-2.5 bg-neutral-200/70 py-2.5 lg:-mx-4" aria-label="New items">
               {orderedNew(basket.lines).map((line, index, ordered) => {
                 const meal = line.withKey ? mealName(line.withKey, sent, basket.lines) : undefined
                 return (
@@ -403,21 +425,30 @@ export function BillPage() {
                     key={line.key}
                     line={line}
                     side={!!line.withKey}
-                    withSides={joinsUp(ordered, index + 1)}
                     joined={joinsUp(ordered, index)}
+                    onRepeat={basket.lines.some((other) => other.withKey === line.key) ? () => showAdded(basket.repeat(line.key)) : undefined}
+                    fresh={!!justAdded && (line.key === justAdded || line.withKey === justAdded)}
                     place={{ branchId: branch.id, areaId: areaOf(line.product.id) }}
                     catalogue={basket.catalogue}
                     canMakeUsual={false}
                     makeUsual={false}
                     onMakeUsual={() => {}}
                     onChange={(patch) => basket.update(line.key, patch)}
-                    onRemove={() => basket.remove(line.key)}
+                    onRemove={() => {
+                      const removed = basket.remove(line.key)
+                      if (removed) {
+                        showToast(`${takenOffText(removed)} taken off.`, 'info', {
+                          action: { label: 'Undo', onAction: () => basket.restore(removed) },
+                        })
+                      }
+                    }}
                     below={
                       <LineExtras
                         branchId={branch.id}
                         line={line}
                         from={areaName(areaOf(line.product.id))}
-                        meal={meal}
+                        // Right under its meal, the band says what it goes with; a side of a sent plate still names it.
+                        meal={joinsUp(ordered, index) ? undefined : meal}
                         onChangeMeal={() => setChoosing({ product: line.product, lineKey: line.key })}
                         onNote={(note) => basket.update(line.key, { note })}
                       />

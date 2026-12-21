@@ -9,7 +9,7 @@ import { formatEnteredAndBase } from '@/features/products/unitCopy'
 import { stockUnitLabel, toBaseQuantity } from '@/features/products/unitSet'
 import { formatMoney } from '@/features/selling/money'
 import type { SalePaymentMethod } from '@/features/selling/sale/paymentMethod'
-import { lineAmount, openingUnit, optionOf, unitsFor, type SaleLine } from '@/features/selling/sale/saleLine'
+import { lineAmount, openingUnit, optionOf, unitsFor, type Removed, type SaleLine } from '@/features/selling/sale/saleLine'
 import { isAppError } from '@/types/api'
 import { useBranchPrices } from '@/features/selling/branchPrices'
 
@@ -79,6 +79,7 @@ function emptyBasket(): Basket {
  * so an offline sale is one sale before it reaches the server. A line refused now (oversold) does not stop
  * the others: the money for them was taken.
  */
+
 export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
   const branchPrices = useBranchPrices()
   const { options: catalogue } = useUnitOfMeasureOptions()
@@ -155,7 +156,8 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
    * Adds one of the product - or one more, if it is already in the basket in that unit. The unit is the one picked on
    * the till (its unit list, 2026-12-21), else the one it opens in. A new unit of a product already in the basket goes
    * in just under it, so the Mango lines sit together. A side on a table's bill (V99) counts up only beside the same
-   * meal; given `withKey`, it goes with that meal.
+   * meal; given `withKey`, it goes with that meal. A meal that has add-ons is that plate (owner, 2026-12-21): one more
+   * of it is a new plate, on its own line, so it never reads as having the first one's add-ons.
    */
   function add(given: Product, withKey?: string, unitLabel?: string): string {
     // Prices per branch (V107): the sale charges the price at the branch it's recorded at.
@@ -163,7 +165,12 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
     const options = unitsFor(product, catalogue)
     const unit = (unitLabel ? options.find((option) => option.label === unitLabel) : undefined) ?? openingUnit(product, options)
     const existing = lines.find(
-      (line) => line.product.id === product.id && line.unitLabel === unit.label && line.withKey === withKey && !line.note,
+      (line) =>
+        line.product.id === product.id &&
+        line.unitLabel === unit.label &&
+        line.withKey === withKey &&
+        !line.note &&
+        !lines.some((side) => side.withKey === line.key),
     )
     if (existing) {
       setLines((all) => all.map((line) => (line.key === existing.key ? { ...line, quantity: line.quantity + 1 } : line)))
@@ -176,6 +183,28 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
       return after < 0 ? [...all, fresh] : [...all.slice(0, after + 1), fresh, ...all.slice(after + 1)]
     })
     return key
+  }
+
+  /**
+   * "+ Same again" on a plate that has add-ons (owner, 2026-12-21): a copy of the plate with each of its add-ons, as a
+   * plate of its own next to it - the way tills repeat an item with its modifiers (Aloha's Repeat Item, Lightspeed's
+   * Duplicate). Counting the plate up instead would leave "2 Jollof" with one Coleslaw: whose is it? Returns the
+   * copy's key.
+   */
+  function repeat(key: string): string {
+    const plate = lines.find((line) => line.key === key)
+    if (!plate) return key
+    const copyKey = crypto.randomUUID()
+    setLines((all) => {
+      const sides = all.filter((line) => line.withKey === key)
+      const copy: SaleLine[] = [
+        { ...plate, key: copyKey, quantity: 1, problem: undefined },
+        ...sides.map((side) => ({ ...side, key: crypto.randomUUID(), withKey: copyKey, problem: undefined })),
+      ]
+      const last = Math.max(all.findIndex((line) => line.key === key), ...sides.map((side) => all.indexOf(side)))
+      return [...all.slice(0, last + 1), ...copy, ...all.slice(last + 1)]
+    })
+    return copyKey
   }
 
   /**
@@ -222,14 +251,27 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
     })
   }
 
-  function remove(key: string): SaleLine | undefined {
-    const removed = lines.find((line) => line.key === key)
-    setLines((all) => all.filter((line) => line.key !== key))
-    return removed
+  /**
+   * Takes a line off - a plate with its add-ons (owner, 2026-12-21: add-ons left behind looked added to nothing; tills
+   * keep an item's modifiers with it). Returns what went, each with where it was, for Undo.
+   */
+  function remove(key: string): Removed | undefined {
+    const gone = lines.flatMap((line, at) => (line.key === key || line.withKey === key ? [{ line, at }] : []))
+    if (gone.length === 0) return undefined
+    setLines((all) => all.filter((line) => line.key !== key && line.withKey !== key))
+    return gone
   }
 
-  function restore(line: SaleLine) {
-    setLines((all) => (all.some((existing) => existing.key === line.key) ? all : [...all, line]))
+  /** Undo: the plate and its add-ons back where they were. */
+  function restore(removed: Removed) {
+    setLines((all) => {
+      const next = [...all]
+      for (const { line, at } of removed) {
+        if (next.some((existing) => existing.key === line.key)) continue
+        next.splice(Math.min(at, next.length), 0, line)
+      }
+      return next
+    })
   }
 
   /** Undo sale: its lines come back into the basket being served, or a fresh one beside it if that has items. */
@@ -428,6 +470,7 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
     record,
     send,
     splitOne,
+    repeat,
     catalogue,
     draftSavedAt: draft.savedAt,
     /** Every open basket, in the order started; the one being served is `activeId`. */

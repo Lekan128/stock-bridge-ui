@@ -162,6 +162,21 @@
   animation: linked-to 4s ease-out;
 }
 
+/* A plate just copied by "+ Same again" (owner, 2026-12-21: show it was added, nothing that moves): the same light
+   blue as a linked-to setting, for a moment, then back to white. */
+@keyframes just-added {
+  0%,
+  45% {
+    background-color: var(--color-primary-50);
+  }
+  100% {
+    background-color: var(--color-white, #fff);
+  }
+}
+.animate-just-added {
+  animation: just-added 1.6s ease-out;
+}
+
 /* The till's unit list (owner, 2026-12-21: "smoothly, with physics", fast, never leaving you wondering where something
    went). It springs out of the product it belongs to and shrinks back into it; the unit picked pops on the product.
    The spring is a linear() curve; an older browser gets the cubic-bezier before it. */
@@ -240,7 +255,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Still lit, as it says something; it goes without the fade. */
-  .animate-linked-to {
+  .animate-linked-to,
+  .animate-just-added {
     animation-timing-function: step-end;
   }
   .animate-fade-slide-up,

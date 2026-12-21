@@ -153,10 +153,28 @@ export function quantityText(line: SaleLine, catalogue: UnitOfMeasureOption[]): 
 }
 
 
-/** Whether the line at `index` is a side right under its meal or another of that meal's sides: it shares their card. */
+/** A line's name: "Mango · kg" when the product sells in several units, so two lines of it never read as a mistake. */
+export function lineName(line: SaleLine, catalogue: UnitOfMeasureOption[]): string {
+  const options = unitsFor(line.product, catalogue)
+  const option = optionOf(line, options)
+  return sellOptions(line.product, options, option).length > 1 ? `${line.product.name} · ${option.label}` : line.product.name
+}
+
+/** Whether the line at `index` is a side right under its meal or another of that meal's sides: it shares their band. */
 export function joinsUp(lines: SaleLine[], index: number): boolean {
   const line = lines[index]
   const above = lines[index - 1]
   if (!line?.withKey || !above) return false
   return above.key === line.withKey || above.withKey === line.withKey
+}
+
+/** Lines taken off together - a plate and its add-ons - each with the place it had. */
+export type Removed = { line: SaleLine; at: number }[]
+
+/** "Jollof rice & chicken" - or "Jollof rice & chicken and its 2 add-ons" when they went with it. */
+export function takenOffText(removed: Removed): string {
+  const [first, ...rest] = removed.map((gone) => gone.line)
+  const plate = removed.find((gone) => !gone.line.withKey)?.line ?? first
+  const others = rest.length
+  return others === 0 ? plate.product.name : `${plate.product.name} and its ${others === 1 ? 'add-on' : `${others} add-ons`}`
 }
