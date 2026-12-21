@@ -152,14 +152,16 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
   }
 
   /**
-   * Adds one of the product - or one more, if it is already in the basket in the unit it opens in. A side on a table's
-   * bill (V99) counts up only beside the same meal; given `withKey`, it goes with that meal.
+   * Adds one of the product - or one more, if it is already in the basket in that unit. The unit is the one picked on
+   * the till (its unit list, 2026-12-21), else the one it opens in. A new unit of a product already in the basket goes
+   * in just under it, so the Mango lines sit together. A side on a table's bill (V99) counts up only beside the same
+   * meal; given `withKey`, it goes with that meal.
    */
-  function add(given: Product, withKey?: string): string {
+  function add(given: Product, withKey?: string, unitLabel?: string): string {
     // Prices per branch (V107): the sale charges the price at the branch it's recorded at.
     const product = branchPrices.atWorking(given)
     const options = unitsFor(product, catalogue)
-    const unit = openingUnit(product, options)
+    const unit = (unitLabel ? options.find((option) => option.label === unitLabel) : undefined) ?? openingUnit(product, options)
     const existing = lines.find(
       (line) => line.product.id === product.id && line.unitLabel === unit.label && line.withKey === withKey && !line.note,
     )
@@ -168,7 +170,11 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
       return existing.key
     }
     const key = crypto.randomUUID()
-    setLines((all) => [...all, { key, product, unitLabel: unit.label, quantity: 1, priceTyped: null, totalTyped: null, withKey }])
+    const fresh: SaleLine = { key, product, unitLabel: unit.label, quantity: 1, priceTyped: null, totalTyped: null, withKey }
+    setLines((all) => {
+      const after = all.map((line) => line.product.id === product.id && line.withKey === withKey).lastIndexOf(true)
+      return after < 0 ? [...all, fresh] : [...all.slice(0, after + 1), fresh, ...all.slice(after + 1)]
+    })
     return key
   }
 
@@ -188,8 +194,32 @@ export function useSaleBasket(draftKey: string = BASKETS_DRAFT_KEY) {
     return fresh
   }
 
+  /**
+   * Changes a line. A line switched to a unit another line of the same product is already in joins that line
+   * (2026-12-21): two "Mango · kg" lines would read as a mistake. Not when either has a typed price or a note, or
+   * the line has sides going with it.
+   */
   function update(key: string, patch: Partial<SaleLine>) {
-    setLines((all) => all.map((line) => (line.key === key ? { ...line, problem: undefined, ...patch } : line)))
+    setLines((all) => {
+      const line = all.find((candidate) => candidate.key === key)
+      const plain = (candidate: SaleLine) => !candidate.note && candidate.priceTyped == null && candidate.totalTyped == null
+      const into =
+        line && patch.unitLabel != null && patch.unitLabel !== line.unitLabel && plain(line) && !all.some((side) => side.withKey === key)
+          ? all.find(
+              (other) =>
+                other.key !== key &&
+                other.product.id === line.product.id &&
+                other.unitLabel === patch.unitLabel &&
+                other.withKey === line.withKey &&
+                plain(other),
+            )
+          : undefined
+      if (line && into) {
+        const quantity = into.quantity + (patch.quantity ?? line.quantity)
+        return all.filter((other) => other.key !== key).map((other) => (other.key === into.key ? { ...other, quantity, problem: undefined } : other))
+      }
+      return all.map((candidate) => (candidate.key === key ? { ...candidate, problem: undefined, ...patch } : candidate))
+    })
   }
 
   function remove(key: string): SaleLine | undefined {

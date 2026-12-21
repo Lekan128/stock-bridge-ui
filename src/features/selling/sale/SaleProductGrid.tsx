@@ -1,5 +1,5 @@
 import { viewingBranchId } from '@/features/branches/viewingBranch'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '@/api/client'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
@@ -10,7 +10,8 @@ import { useProducts } from '@/features/products/hooks/useProducts'
 import type { Product } from '@/features/products/types'
 import { formatNumber } from '@/features/products/unitCopy'
 import { formatMoney } from '@/features/selling/money'
-import { openingUnit, unitsFor, usualPrice } from '@/features/selling/sale/saleLine'
+import { openingUnit, sellOptions, unitsFor, usualPrice } from '@/features/selling/sale/saleLine'
+import { UNIT_MENU_CLOSE_MS, UnitPickerTile } from '@/features/selling/sale/UnitPickerTile'
 import type { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { NothingToSell, UnpricedLeftOut } from '@/features/selling/sale/NothingToSell'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
@@ -43,7 +44,8 @@ export function SaleProductGrid({
   search: string
   searchResults: Product[]
   searchAnswered: boolean
-  onPick: (product: Product) => void
+  /** `unitLabel`: the unit picked from a product's unit list; none, the unit it opens in. */
+  onPick: (product: Product, unitLabel?: string) => void
   /** The area the till sells from: only what it holds (and made-here items) are buttons (walk-through, 2026-11-17). */
   areaId?: string
   /** A table's bill (V99): everything the branch sells, whichever area makes or keeps it. */
@@ -135,6 +137,58 @@ export function SaleProductGrid({
       .map((category) => ({ value: category.id, label: category.name })),
   ]
 
+  // A product sold in several units drops its units down (Look 9, owner 2026-12-21): one list open at a time, closed
+  // by a tap anywhere else; it shrinks back into its product before it goes.
+  const [menu, setMenu] = useState<{ id: string; closing: boolean } | null>(null)
+  const [lastUnit, setLastUnit] = useState<Record<string, string>>({})
+  const [pops, setPops] = useState<Record<string, boolean>>({})
+  const closeTimer = useRef<number | undefined>(undefined)
+  const gridRef = useRef<HTMLUListElement>(null)
+  const closeMenu = useCallback(() => {
+    setMenu((current) => (current && !current.closing ? { ...current, closing: true } : current))
+    window.clearTimeout(closeTimer.current)
+    const quick = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    closeTimer.current = window.setTimeout(() => setMenu(null), quick ? 0 : UNIT_MENU_CLOSE_MS)
+  }, [])
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+  useEffect(() => {
+    if (!menu || menu.closing) return
+    function away(event: PointerEvent) {
+      const open = gridRef.current?.querySelector('[data-unit-open]')
+      if (open && event.target instanceof Node && open.contains(event.target)) return
+      closeMenu()
+    }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [menu, closeMenu])
+  function toggleMenu(id: string) {
+    window.clearTimeout(closeTimer.current)
+    if (menu?.id === id && !menu.closing) closeMenu()
+    else setMenu({ id, closing: false })
+  }
+  function pick(product: Product, unitLabel?: string) {
+    onPick(product, unitLabel)
+    setPops((current) => ({ ...current, [product.id]: !current[product.id] }))
+    if (unitLabel) setLastUnit((current) => ({ ...current, [product.id]: unitLabel }))
+    if (menu) closeMenu()
+  }
+
+  // How many of each unit of each product are in the sale - a product's count is per unit, never kg and bags added up.
+  const inSale = new Map<string, Map<string, number>>()
+  for (const line of basket.lines) {
+    const units = inSale.get(line.product.id) ?? new Map<string, number>()
+    units.set(line.unitLabel, (units.get(line.unitLabel) ?? 0) + line.quantity)
+    inSale.set(line.product.id, units)
+  }
+  const tiles = products.map((product) => {
+    // Prices per branch (V107): the button says the price at the branch the sale is at.
+    const priced = branchPrices.atWorking(product)
+    const options = unitsFor(priced, basket.catalogue)
+    return { product, priced, options, sold: sellOptions(priced, options) }
+  })
+  // Every product the same size (owner, 2026-12-21): as tall as one with a unit card, once any is sold in several.
+  const tall = tiles.some((tile) => tile.sold.length > 1)
+
   return (
     <section data-tour="sale-grid" aria-label="Products" className="flex min-w-0 flex-col gap-2">
       {search !== '' ? (
@@ -181,29 +235,51 @@ export function SaleProductGrid({
       )}
 
       {products.length > 0 && (
-        <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:gap-2" aria-label="Tap to add">
-          {products.map((product) => {
-            // Prices per branch (V107): the button says the price at the branch the sale is at.
-            const priced = branchPrices.atWorking(product)
-            const price = usualPrice(priced, openingUnit(priced, unitsFor(priced, basket.catalogue)))
-            const inSale = basket.lines.filter((line) => line.product.id === product.id).reduce((sum, line) => sum + line.quantity, 0)
+        <ul
+          ref={gridRef}
+          className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] lg:gap-2"
+          aria-label="Tap to add"
+        >
+          {tiles.map(({ product, priced, options, sold }) => {
+            const units = inSale.get(product.id) ?? new Map<string, number>()
+            if (sold.length > 1) {
+              const last = lastUnit[product.id]
+              return (
+                <UnitPickerTile
+                  key={product.id}
+                  product={priced}
+                  options={sold}
+                  counts={units}
+                  lastLabel={last && (units.get(last) ?? 0) > 0 ? last : undefined}
+                  catalogue={basket.catalogue}
+                  open={menu?.id === product.id}
+                  closing={menu?.id === product.id && menu.closing}
+                  pop={!!pops[product.id]}
+                  onToggle={() => toggleMenu(product.id)}
+                  onAdd={(unitLabel) => pick(product, unitLabel)}
+                  tourId={`product-${product.sku}`}
+                />
+              )
+            }
+            const price = usualPrice(priced, openingUnit(priced, options))
+            const count = [...units.values()].reduce((sum, n) => sum + n, 0)
             return (
               <li key={product.id}>
                 <button
                   type="button"
-                  onClick={() => onPick(product)}
+                  onClick={() => pick(product)}
                   data-tour={`product-${product.sku}`}
-                  aria-label={`Add ${product.name}${inSale > 0 ? `, ${inSale} in the sale` : ''}`}
-                  className={`relative flex min-h-14 w-full flex-col justify-between gap-1 rounded-lg border px-2.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.98] lg:min-h-[4.75rem] lg:px-3 lg:py-2.5 ${
-                    inSale > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'
-                  }`}
+                  aria-label={`Add ${product.name}${count > 0 ? `, ${count} in the sale` : ''}`}
+                  className={`relative flex w-full flex-col justify-between gap-1 rounded-2xl border px-2.5 py-2 text-left transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 active:scale-[0.97] lg:px-3 lg:py-2.5 ${
+                    tall ? 'h-28 lg:h-[7.5rem]' : 'min-h-14 lg:min-h-[4.75rem]'
+                  } ${count > 0 ? 'border-primary-200 bg-primary-50' : 'border-neutral-200 bg-white hover:border-neutral-300 hover:bg-neutral-50'}`}
                 >
                   <span className="line-clamp-2 text-sm leading-tight font-medium text-neutral-900 lg:text-[0.95rem]">{product.name}</span>
                   <span className="flex items-baseline justify-between gap-1">
                     <span className="text-xs text-neutral-600 tabular-nums lg:text-sm">{price != null ? formatMoney(price) : 'No price'}</span>
-                    {inSale > 0 && (
-                      <span aria-hidden="true" className="text-xs font-bold text-primary-700 tabular-nums lg:text-sm">
-                        × {formatNumber(inSale)}
+                    {count > 0 && (
+                      <span aria-hidden="true" className={`${pops[product.id] ? 'unit-pop-a' : 'unit-pop-b'} text-xs font-bold text-primary-700 tabular-nums lg:text-sm`}>
+                        × {formatNumber(count)}
                       </span>
                     )}
                   </span>

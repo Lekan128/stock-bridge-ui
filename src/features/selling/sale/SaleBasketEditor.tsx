@@ -85,16 +85,21 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
   const { sideCategoryIds } = useSellingPolicy()
   const isSide = (product: Product) => !!product.categoryId && sideCategoryIds.includes(product.categoryId)
   const [choosingSide, setChoosingSide] = useState<Product | null>(null)
+  // The unit picked from a side's unit list (2026-12-21), kept while the side's meal is chosen.
+  const [sideUnit, setSideUnit] = useState<string | undefined>(undefined)
   const meals = (): Meal[] =>
     basket.lines
       .filter((line) => !line.withKey && !isSide(line.product))
       .map((line) => ({ key: line.key, name: line.product.name, quantity: line.quantity, sent: false, note: line.note }))
 
-  function addProduct(product: Product) {
+  function addProduct(product: Product, unitLabel?: string) {
     const open = isSide(product) ? meals() : []
-    if (open.length === 0) basket.add(product)
-    else if (open.length === 1 && open[0].quantity === 1) basket.add(product, open[0].key)
-    else setChoosingSide(product)
+    if (open.length === 0) basket.add(product, undefined, unitLabel)
+    else if (open.length === 1 && open[0].quantity === 1) basket.add(product, open[0].key, unitLabel)
+    else {
+      setChoosingSide(product)
+      setSideUnit(unitLabel)
+    }
     // Searched for it: the search clears and stays ready for the next item (owner, 2026-11-16).
     if (term !== '') {
       setTerm('')
@@ -545,7 +550,7 @@ export function SaleBasketEditor({ basket, onRecorded, startProduct, areaId, ban
           onPick={(meal) => {
             // One of several of the same becomes its own plate, and the side goes with it.
             const withKey = meal && meal.quantity > 1 ? basket.splitOne(meal.key) : meal?.key
-            basket.add(choosingSide, withKey)
+            basket.add(choosingSide, withKey, sideUnit)
             setChoosingSide(null)
           }}
           onBack={() => setChoosingSide(null)}
@@ -622,7 +627,9 @@ export function BasketLine({ line, place, side, below, catalogue, canMakeUsual, 
   const [editingPrice, setEditingPrice] = useState(false)
   // The box can be emptied to type a new number; a blank or 0 snaps back to the line's quantity.
   const [qtyText, setQtyText] = useState<string | null>(null)
-  const name = line.product.name
+  // Sold in several units: the line says which ("Mango · kg", "Mango · Bag of 30 kg"), so two lines of one product
+  // never read as a mistake (2026-12-21).
+  const name = sellOptions(line.product, options, option).length > 1 ? `${line.product.name} · ${option.label}` : line.product.name
   const changed = usual != null && each != null && Math.abs(usual - each) >= 0.005
   // "crate", not "crate of 12 pieces": the line's price must fit beside its ✕ (walk-through, 2026-11-17).
   const unitWord = option.isStockUnit ? null : option.label.split(' ')[0].toLowerCase()

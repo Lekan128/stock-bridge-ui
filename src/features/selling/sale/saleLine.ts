@@ -139,10 +139,16 @@ export function belowUsual(line: SaleLine, option: UnitOption): number | null {
   return usual
 }
 
+/** "bags", "carton", "kg" - the word for `quantity` of this unit of the product. */
+export function unitWord(product: Pick<Product, 'unitOfMeasure'>, option: UnitOption, quantity: number, catalogue: UnitOfMeasureOption[]): string {
+  return option.isStockUnit
+    ? stockUnitWord(resolveUnitSymbol(product.unitOfMeasure, catalogue), quantity)
+    : pluraliseUnitNoun(unitNoun(option), quantity)
+}
+
 /** "2 bags", "1 carton", "3 kg" - the line's quantity in the unit it was sold in. */
 export function quantityText(line: SaleLine, catalogue: UnitOfMeasureOption[]): string {
   const option = optionOf(line, unitsFor(line.product, catalogue))
-  const noun = option.isStockUnit ? stockUnitWord(resolveUnitSymbol(line.product.unitOfMeasure, catalogue), line.quantity) : pluraliseUnitNoun(unitNoun(option), line.quantity)
-  return `${formatNumber(line.quantity)} ${noun}`
+  return `${formatNumber(line.quantity)} ${unitWord(line.product, option, line.quantity, catalogue)}`
 }
 

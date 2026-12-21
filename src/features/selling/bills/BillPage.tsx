@@ -110,7 +110,7 @@ export function BillPage() {
   // ------------------------------------------------------------------ adding: sides ask which meal
   const [term, setTerm] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
-  const [choosing, setChoosing] = useState<{ product: Product; lineKey?: string } | null>(null)
+  const [choosing, setChoosing] = useState<{ product: Product; lineKey?: string; unitLabel?: string } | null>(null)
 
   function mealsFor(sideAreaId: string | undefined): Meal[] {
     const sameKitchen = (productId: string) => !sideAreaId || areaOf(productId) === sideAreaId
@@ -122,19 +122,19 @@ export function BillPage() {
       .map((line) => ({ key: line.key, name: line.product.name, quantity: line.quantity, sent: false, note: line.note }))
     return [...sentMeals, ...newMeals]
   }
-  function add(product: Product) {
+  function add(product: Product, unitLabel?: string) {
     if (term !== '') {
       setTerm('')
       searchRef.current?.focus()
     }
     if (!isSide(product)) {
-      basket.add(product)
+      basket.add(product, undefined, unitLabel)
       return
     }
     const meals = mealsFor(areaOf(product.id))
-    if (meals.length === 0) basket.add(product)
-    else if (meals.length === 1 && meals[0].quantity === 1) basket.add(product, meals[0].key)
-    else setChoosing({ product })
+    if (meals.length === 0) basket.add(product, undefined, unitLabel)
+    else if (meals.length === 1 && meals[0].quantity === 1) basket.add(product, meals[0].key, unitLabel)
+    else setChoosing({ product, unitLabel })
   }
 
   function attach(meal: Meal | null) {
@@ -142,7 +142,7 @@ export function BillPage() {
     let withKey = meal?.key
     if (meal && !meal.sent && meal.quantity > 1) withKey = basket.splitOne(meal.key)
     if (choosing.lineKey) basket.update(choosing.lineKey, { withKey })
-    else basket.add(choosing.product, withKey)
+    else basket.add(choosing.product, withKey, choosing.unitLabel)
     setChoosing(null)
   }
 
