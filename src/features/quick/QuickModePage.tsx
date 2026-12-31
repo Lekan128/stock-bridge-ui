@@ -71,6 +71,8 @@ import { SyncPill } from '@/features/sync/SyncPill'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { isAppError } from '@/types/api'
 import { printReceipt } from '@/features/selling/sale/printReceipt'
+import { useReceiptSize } from '@/features/selling/sale/receiptSize'
+import { useLetterhead } from '@/features/selling/sale/useLetterhead'
 import { PrintableReceipt } from '@/features/selling/sale/SaleReceipt'
 import { receiptFromRecorded, shareReceipt } from '@/features/selling/sale/receipt'
 import { CancelSalePanel } from '@/features/selling/sale/CancelSale'
@@ -180,10 +182,14 @@ export function QuickModePage() {
   const [salesRecorded, setSalesRecorded] = useState(0)
   /** The sale just paid: its card stays until Next sale, so the receipt can be printed (owner, 2026-11-16). */
   const [saleCard, setSaleCard] = useState<{ sale: RecordedSale; kind: StampKind } | null>(null)
+  const paper = useReceiptSize()
+  // Read before it's needed: a full page prints the moment it's drawn.
+  useLetterhead(paper.size === 'A4')
   /** A receipt to print: set, rendered, then printed. `n` lets the same sale print twice. */
   const [printJob, setPrintJob] = useState<{ sale: RecordedSale; n: number } | null>(null)
   useEffect(() => {
-    if (printJob) printReceipt()
+    if (printJob) printReceipt(paper.size)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printJob])
   const printSale = (sale: RecordedSale) => setPrintJob((job) => ({ sale, n: (job?.n ?? 0) + 1 }))
   const { client } = useAuth()

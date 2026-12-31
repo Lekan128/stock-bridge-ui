@@ -304,28 +304,117 @@
   }
 }
 
-/* A sale's receipt prints on its own, sized for a 58 or 80 mm receipt roll and fine on A4
-   (selling till Step 1 fixes, src/features/selling/sale/SaleReceipt.tsx). */
+/* A sale's receipt prints on its own, on the paper the company or this device chose (V125,
+   src/features/selling/sale/receiptSize.ts): a 58 mm roll prints about 48 mm across, an 80 mm one 72 mm, and a full
+   page fills an A4. The rest of the page is taken away, not just hidden, or a roll would feed blank paper for it. */
 .sale-print {
   display: none;
 }
 @media print {
-  html[data-page='sale-receipt'] body * {
-    visibility: hidden;
+  html[data-page='sale-receipt'] body > *:not(.sale-print) {
+    display: none !important;
   }
-  html[data-page='sale-receipt'] .sale-print,
-  html[data-page='sale-receipt'] .sale-print * {
-    visibility: visible;
+  html[data-page='sale-receipt'],
+  html[data-page='sale-receipt'] body {
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    background: #fff;
   }
   html[data-page='sale-receipt'] .sale-print {
     display: block;
-    position: absolute;
-    inset: 0 auto auto 0;
+    box-sizing: border-box;
     width: 72mm;
     padding: 2mm;
     color: #000;
     background: #fff;
     font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  }
+  html[data-page='sale-receipt'][data-paper='ROLL_58'] .sale-print {
+    width: 48mm;
+    padding: 1mm;
+    font-size: 10px;
+  }
+  html[data-page='sale-receipt'][data-paper='A4'] .sale-print {
+    width: 100%;
+    padding: 0;
+    font: 13px/1.5 system-ui, sans-serif;
+  }
+  .sale-print-middle {
+    text-align: center;
+  }
+  .sale-print-right {
+    text-align: right;
+  }
+  .sale-print-strong {
+    font-weight: 700;
+  }
+  .sale-print-name {
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .sale-print-rule {
+    border-top: 1px dashed #000;
+    margin: 4px 0;
+  }
+  .sale-print-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  /* A long name wraps; an amount never does. */
+  .sale-print-line > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sale-print-line > :last-child {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .sale-print-side {
+    padding-left: 12px;
+  }
+  .sale-print-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10mm;
+    margin-bottom: 8mm;
+  }
+  .sale-print-head img {
+    max-width: 45mm;
+    max-height: 22mm;
+    margin-bottom: 3mm;
+  }
+  .sale-print-head .sale-print-name {
+    font-size: 18px;
+    text-transform: none;
+  }
+  .sale-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 4mm;
+  }
+  .sale-print-table th,
+  .sale-print-table td {
+    padding: 2mm 0 2mm 4mm;
+    border-bottom: 1px solid #999;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .sale-print-table th:first-child,
+  .sale-print-table td:first-child {
+    padding-left: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html[data-paper='A4'] .sale-print-sums {
+    width: 80mm;
+    margin-left: auto;
+  }
+  html[data-paper='A4'] .sale-print-rule {
+    border: 0;
+    margin: 6mm 0;
   }
 }
 
@@ -351,6 +440,10 @@
     color: #000;
     background: #fff;
     font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  }
+  html[data-page='tickets'][data-paper='ROLL_58'] .ticket-print {
+    width: 48mm;
+    padding: 1mm;
   }
   html[data-page='tickets'] .ticket-slip {
     break-after: page;

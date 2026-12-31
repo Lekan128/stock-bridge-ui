@@ -28,6 +28,10 @@ export const MENU_PAGE_WORDS: Record<string, PageWords> = {
   '/app/sell': { description: 'Your till: ring up a sale', words: ['till', 'sell', 'sale', 'pos', 'checkout', 'cashier'] },
   '/app/products': { description: 'Every product and how much you have', words: ['inventory', 'stock', 'products', 'items', 'store'] },
   '/app/sales': { description: 'What was sold, day by day', words: ['takings', 'revenue', 'sales report', 'receipts'] },
+  '/app/expenses': {
+    description: 'What you spend, and the profit after it',
+    words: ['expense', 'profit', 'costs', 'spending', 'rent', 'salaries', 'salary', 'wages', 'diesel', 'fuel', 'bills', 'net profit'],
+  },
   '/app/tickets': { description: 'Orders the kitchen and bar are making', words: ['kitchen', 'bar', 'orders', 'chef'] },
   '/app/stock-movements': {
     description: 'Every change to your stock, with who and why',

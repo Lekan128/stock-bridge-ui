@@ -1,3 +1,5 @@
+import { printOn } from '@/features/selling/sale/printReceipt'
+import { useReceiptSize } from '@/features/selling/sale/receiptSize'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChefHat, Printer, Undo2, Volume2, VolumeX } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -98,6 +100,8 @@ function AreaTickets({ area, areas, onArea }: { area: TicketArea; areas: TicketA
   const ready = useMemo(() => (tickets.data ?? []).filter((t) => t.readyAt && !t.changed), [tickets.data])
   const sound = useTicketSound()
   const [printNew, setPrintNew] = useState(() => readStore(PRINT_KEY(area.id)) === '1')
+  // Slips print on the same roll as receipts; on a full page they stay slip-sized.
+  const paper = useReceiptSize()
   const [printing, setPrinting] = useState<{ ticket: Ticket; dontSend?: boolean }[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   useWakeLock()
@@ -123,15 +127,8 @@ function AreaTickets({ area, areas, onArea }: { area: TicketArea; areas: TicketA
 
   useEffect(() => {
     if (printing.length === 0) return
-    const root = document.documentElement
-    root.dataset.page = 'tickets'
-    const finished = () => {
-      if (root.dataset.page === 'tickets') delete root.dataset.page
-      window.removeEventListener('afterprint', finished)
-      setPrinting([])
-    }
-    window.addEventListener('afterprint', finished)
-    window.print()
+    printOn('tickets', paper.size, () => setPrinting([]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printing])
 
   async function act(ticket: Ticket, action: 'ready' | 'notReady' | 'seen') {

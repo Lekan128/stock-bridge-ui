@@ -1,6 +1,9 @@
 /** What a company does with its stock - the first-week answer (API V49). */
 export type StockUse = 'USE' | 'SELL' | 'BOTH'
 
+/** The paper receipts print on (V125): a 58 mm roll, an 80 mm roll, or an A4 page. */
+export type ReceiptSize = 'ROLL_58' | 'ROLL_80' | 'A4'
+
 /** Which path the selling switch was changed through (API V45). */
 export type SettingChangeSource = 'OWNER' | 'SUPPORT' | 'FIRST_WEEK' | 'IN_CONTEXT'
 
@@ -39,6 +42,8 @@ export interface SellingSettings {
   tillOnlyPriced?: boolean
   tillOnlyPricedChangedAt?: string
   tillOnlyPricedChangedByName?: string
+  /** V125. Absent from an older API: the 80 mm roll, as receipts always printed. */
+  receiptSize?: ReceiptSize
 }
 
 export interface UpdateSellingSettingsPayload {
