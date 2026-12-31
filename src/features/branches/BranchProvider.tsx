@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { setViewingAreas, setViewingBranch } from '@/features/branches/viewingBranch'
 import { useWorkArea } from '@/features/branches/workArea'
 import { useToast } from '@/components/useToast'
@@ -25,6 +25,16 @@ export const WIDE = 10
 
 function storageKey(userId: string) {
   return `pp.working-branch.${userId}`
+}
+
+/**
+ * Drops a report's answers for the branch just left, and asks again for the ones on screen. Dropping alone isn't
+ * enough: a page still waiting for its first answer (a device with nothing saved, before the branch list arrives)
+ * would go on to show it - every branch's - as this branch's.
+ */
+function askAgain(queryClient: QueryClient, queryKey: string[]) {
+  queryClient.removeQueries({ queryKey, type: 'inactive' })
+  void queryClient.resetQueries({ queryKey, type: 'active' })
 }
 
 /** Remembered per person per phone (UX §4.2): a phone usually lives at one depot. */
@@ -173,11 +183,17 @@ export function BranchProvider({ children }: { children: ReactNode }) {
   // it. Until then the list reads the server, which answers for the branch being viewed.
   const catalogOpen = useCatalogState().phase === 'ready'
   const viewing = value.isMultiBranch && !value.isAll ? (value.working?.id ?? null) : null
+  const work = useWorkArea(value.isAll ? null : value.working)
+  const viewAreas = work.viewAreaIds?.join(',') ?? null
+  // Which branch and areas are being viewed, said before anything asks for figures. A layout effect, not an effect:
+  // a page's first request goes out in its own effect, which runs before this provider's, so a page refreshed at one
+  // branch asked for every branch and showed that as the branch's (found 2026-12-31: Sales, Stock movements).
+  useLayoutEffect(() => {
+    setViewingBranch(viewing)
+    setViewingAreas(viewAreas ? viewAreas.split(',') : null)
+  }, [viewing, viewAreas])
   useEffect(() => {
     if (!userId || !seenKey || !catalogOpen) return
-    // The download asks for the branch being viewed: say which before it starts (the effect that
-    // usually does this runs after this one).
-    setViewingBranch(viewing)
     const storageName = `pp.catalog-branches.${userId}`
     let previous: string | null = null
     try {
@@ -200,11 +216,9 @@ export function BranchProvider({ children }: { children: ReactNode }) {
   // Reports (movements, analytics) ask for the branch being viewed. Their cached answers are not keyed
   // by branch, so a switch drops them: a figure from one branch must never show under another's name.
   const queryClient = useQueryClient()
-  const viewAt = value.isMultiBranch && !value.isAll ? (value.working?.id ?? null) : null
-  const lastViewAt = useRef<string | null | undefined>(undefined)
+  const lastViewing = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    setViewingBranch(viewAt)
-    if (lastViewAt.current !== undefined && lastViewAt.current !== viewAt) {
+    if (lastViewing.current !== undefined && lastViewing.current !== viewing) {
       for (const key of [
         ['analytics'],
         ['stock-movements'],
@@ -215,27 +229,24 @@ export function BranchProvider({ children }: { children: ReactNode }) {
         ['stock-worth'],
         ['expected'],
       ]) {
-        queryClient.removeQueries({ queryKey: key })
+        askAgain(queryClient, key)
       }
     }
     // The low-stock alerts sit above this provider and stay mounted, so they are asked again rather
     // than dropped - and on the first open at a branch too, in case they were asked before it was known.
-    if (lastViewAt.current !== viewAt && (lastViewAt.current !== undefined || viewAt != null)) {
+    if (lastViewing.current !== viewing && (lastViewing.current !== undefined || viewing != null)) {
       void queryClient.resetQueries({ queryKey: queryKeys.products.lowStock })
     }
-    lastViewAt.current = viewAt
-  }, [viewAt, queryClient])
+    lastViewing.current = viewing
+  }, [viewing, queryClient])
 
   // …and the areas being viewed (STOCK_AREAS_PART_3_6.md): the top bar's area chooser. A change drops the same
   // report answers, for the same reason - a Kitchen figure must never show under All areas.
-  const work = useWorkArea(value.isAll ? null : value.working)
-  const viewAreas = work.viewAreaIds?.join(',') ?? null
   const lastViewAreas = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    setViewingAreas(viewAreas ? viewAreas.split(',') : null)
     if (lastViewAreas.current !== undefined && lastViewAreas.current !== viewAreas) {
       for (const key of [['analytics'], ['stock-movements'], ['sales-report'], ['sold-this-month'], ['stock-worth']]) {
-        queryClient.removeQueries({ queryKey: key })
+        askAgain(queryClient, key)
       }
     }
     lastViewAreas.current = viewAreas

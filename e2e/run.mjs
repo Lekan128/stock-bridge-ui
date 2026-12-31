@@ -38,6 +38,7 @@ const SUITES = [
   'owner-view',
   'chain',
   'branch-gaps',
+  'branch-figures',
   'areas',
   'units',
   'sell-in',
