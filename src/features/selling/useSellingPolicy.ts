@@ -1,4 +1,5 @@
 import { useAuth } from '@/auth/useAuth'
+import type { ReceiptSize } from '@/features/selling/types'
 import { useSellingSettings } from '@/features/selling/useSellingSettings'
 
 export interface SellingPolicy {
@@ -16,6 +17,8 @@ export interface SellingPolicy {
   keepsBills: boolean
   /** V122: the till leaves out products with no selling price (search still finds them). On to start. */
   tillOnlyPriced: boolean
+  /** V125: the company's receipt paper. A device may print on its own: `useReceiptSize`. */
+  receiptSize: ReceiptSize
   /**
    * Whether the switch has been read yet. A screen that exists only for selling waits for this
    * rather than saying "selling isn't on" for the moment before it knows.
@@ -50,6 +53,7 @@ export function useSellingPolicy(): SellingPolicy {
     countsCash: sellsStock && data?.countsCash === true,
     keepsBills: sellsStock && data?.keepsBills === true,
     tillOnlyPriced: data?.tillOnlyPriced !== false,
+    receiptSize: data?.receiptSize ?? 'ROLL_80',
     // V99: the categories whose products are sides on a table's bill.
     sideCategoryIds: data?.sideCategoryIds ?? [],
     // A failed first read counts as known: the screen then says selling is off, rather than staying blank.

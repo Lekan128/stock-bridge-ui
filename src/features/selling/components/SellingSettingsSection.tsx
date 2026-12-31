@@ -10,6 +10,7 @@ import { useWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { syncCatalog } from '@/features/catalog/catalogStore'
 import { formatDate } from '@/features/company/formatters'
 import { LegacyPriceReviewSheet } from '@/features/selling/components/LegacyPriceReviewSheet'
+import { ReceiptSizeLine } from '@/features/selling/components/ReceiptSizeLine'
 import { PriceSheetLink } from '@/features/selling/components/PriceSheetLink'
 import { sellingApi } from '@/features/selling/sellingApi'
 import type { SellingSettings } from '@/features/selling/types'
@@ -163,6 +164,12 @@ export function SellingLines({
 
       {slots.tickets}
       {slots.charges}
+      <ReceiptSizeLine
+        value={settings.receiptSize ?? 'ROLL_80'}
+        reach={every}
+        onChanged={setData}
+        {...{ on, canChange, online }}
+      />
       {slots.accounts}
       {slots.categories}
 
