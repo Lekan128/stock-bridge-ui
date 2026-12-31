@@ -114,6 +114,13 @@ export const SETTING_LINES = {
     words: ['vat', 'tax', 'service charge', 'levy'],
     sellingOnly: true,
   },
+  'receipt-size': {
+    name: 'Receipt size',
+    help: 'The paper your receipts print on: a small roll, a wide roll or a full page.',
+    group: 'Selling',
+    words: ['receipt', 'paper', 'printer', 'print', '58mm', '80mm', 'a4', 'thermal', 'pos printer', 'roll'],
+    sellingOnly: true,
+  },
   'payment-accounts': {
     name: 'Payment accounts',
     help: 'Where the money goes: the bank accounts and POS machines each branch takes payment into.',

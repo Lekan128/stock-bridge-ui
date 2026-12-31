@@ -19,6 +19,7 @@ import {
   Tags,
   Truck,
   Users,
+  Wallet,
   Warehouse,
   Search,
   type LucideIcon,
@@ -143,6 +144,13 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBag,
         requiredPermission: PERMISSIONS.VIEW_ANALYTICS,
         recordsSalesOnly: true,
+      },
+      // Not recordsSalesOnly (V126): a company that records no sales still spends.
+      {
+        path: '/app/expenses',
+        label: 'Expenses',
+        icon: Wallet,
+        anyOfPermissions: [PERMISSIONS.RECORD_EXPENSES, PERMISSIONS.VIEW_ANALYTICS],
       },
       // Step 8 (V102, V103): kitchen and bar tickets - where a branch has them on. VIEW_PRODUCTS, as the kitchen has it.
       {

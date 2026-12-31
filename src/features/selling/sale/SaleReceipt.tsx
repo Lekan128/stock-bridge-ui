@@ -1,8 +1,11 @@
 import { createPortal } from 'react-dom'
+import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { formatMoney } from '@/features/selling/money'
 import { PaymentChip } from '@/features/selling/sale/payment'
 import { paymentLabel } from '@/features/selling/sale/paymentMethod'
 import { inPrices, onTop, type ReceiptData } from '@/features/selling/sale/receipt'
+import { useReceiptSize } from '@/features/selling/sale/receiptSize'
+import { useLetterhead } from '@/features/selling/sale/useLetterhead'
 import { chargeLabel } from '@/features/selling/charges'
 
 /**
@@ -79,65 +82,109 @@ export function SaleReceiptCard({ receipt }: { receipt: ReceiptData }) {
   )
 }
 
-/** The same receipt, laid out for a receipt printer - hidden on screen, printed by `printReceipt`. */
+/**
+ * The same receipt for a printer - hidden on screen, printed by `printReceipt`. On a roll: one narrow column. On a full
+ * page (V125): the logo and address at the top and the items in a table.
+ */
 export function PrintableReceipt({ receipt }: { receipt: ReceiptData }) {
+  const { size } = useReceiptSize()
   return createPortal(
     <div className="sale-print" aria-hidden="true">
-      <div style={{ textAlign: 'center', fontWeight: 700, textTransform: 'uppercase' }}>{receipt.business}</div>
-      {receipt.branch && <div style={{ textAlign: 'center' }}>{receipt.branch}</div>}
-      {receipt.billFor && <div style={{ textAlign: 'center', fontWeight: 700 }}>{receipt.billFor}</div>}
-      <div style={{ textAlign: 'center' }}>
-        No. {receipt.number} · {receipt.when}
+      {size === 'A4' ? <FullPageTop receipt={receipt} /> : <RollTop receipt={receipt} />}
+      <div className="sale-print-sums">
+        {onTop(receipt).length > 0 && (
+          <>
+            <Line label="Food and drinks" value={formatMoney(receipt.total)} />
+            {onTop(receipt).map((charge) => (
+              <Line key={charge.name} label={chargeLabel(charge)} value={formatMoney(charge.amount)} />
+            ))}
+          </>
+        )}
+        <Line strong label="TOTAL" value={formatMoney(receipt.toPay ?? receipt.total)} />
+        {inPrices(receipt).map((charge) => (
+          <Line key={charge.name} label={`Includes ${chargeLabel(charge)}`} value={formatMoney(charge.amount)} />
+        ))}
+        {receipt.parts
+          ? receipt.parts.map((part, index) => <Line key={index} label={paymentLabel(part.method)} value={formatMoney(part.amount)} />)
+          : receipt.paymentMethod && <Line label="Paid by" value={paymentLabel(receipt.paymentMethod)} />}
       </div>
-      <div style={{ borderTop: '1px dashed #000', margin: '4px 0' }} />
-      {receipt.rows.map((row) => (
-        <div key={row.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, paddingLeft: row.side ? 12 : 0 }}>
-          <span>{row.label}</span>
-          <span>{row.amount != null ? formatMoney(row.amount) : '-'}</span>
-        </div>
-      ))}
-      <div style={{ borderTop: '1px dashed #000', margin: '4px 0' }} />
-      {onTop(receipt).length > 0 && (
-        <>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Food and drinks</span>
-            <span>{formatMoney(receipt.total)}</span>
-          </div>
-          {onTop(receipt).map((charge) => (
-            <div key={charge.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>{chargeLabel(charge)}</span>
-              <span>{formatMoney(charge.amount)}</span>
-            </div>
-          ))}
-        </>
-      )}
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-        <span>TOTAL</span>
-        <span>{formatMoney(receipt.toPay ?? receipt.total)}</span>
-      </div>
-      {inPrices(receipt).map((charge) => (
-        <div key={charge.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>Includes {chargeLabel(charge)}</span>
-          <span>{formatMoney(charge.amount)}</span>
-        </div>
-      ))}
-      {receipt.parts
-        ? receipt.parts.map((part, index) => (
-            <div key={index} style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>{paymentLabel(part.method)}</span>
-              <span>{formatMoney(part.amount)}</span>
-            </div>
-          ))
-        : receipt.paymentMethod && (
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Paid by</span>
-              <span>{paymentLabel(receipt.paymentMethod)}</span>
-            </div>
-          )}
-      {receipt.cancelled && <div style={{ textAlign: 'center', fontWeight: 700 }}>CANCELLED</div>}
-      <div style={{ borderTop: '1px dashed #000', margin: '4px 0' }} />
-      <div style={{ textAlign: 'center' }}>Thank you</div>
+      {receipt.cancelled && <div className="sale-print-middle sale-print-strong">CANCELLED</div>}
+      <div className="sale-print-rule" />
+      <div className="sale-print-middle">Thank you</div>
     </div>,
     document.body,
+  )
+}
+
+function Line({ label, value, strong, side }: { label: string; value: string; strong?: boolean; side?: boolean }) {
+  return (
+    <div className={`sale-print-line ${strong ? 'sale-print-strong' : ''} ${side ? 'sale-print-side' : ''}`}>
+      <span>{label}</span>
+      <span>{value}</span>
+    </div>
+  )
+}
+
+function RollTop({ receipt }: { receipt: ReceiptData }) {
+  return (
+    <>
+      <div className="sale-print-middle sale-print-strong sale-print-name">{receipt.business}</div>
+      {receipt.branch && <div className="sale-print-middle">{receipt.branch}</div>}
+      {receipt.billFor && <div className="sale-print-middle sale-print-strong">{receipt.billFor}</div>}
+      <div className="sale-print-middle">
+        No. {receipt.number} · {receipt.when}
+      </div>
+      <div className="sale-print-rule" />
+      {receipt.rows.map((row) => (
+        <Line key={row.key} side={row.side} label={row.label} value={row.amount != null ? formatMoney(row.amount) : '-'} />
+      ))}
+      <div className="sale-print-rule" />
+    </>
+  )
+}
+
+function FullPageTop({ receipt }: { receipt: ReceiptData }) {
+  const { data: company } = useLetterhead(true)
+  const branches = useOptionalWorkingBranch()?.branches ?? []
+  // The branch the sale was at; with one branch, that one.
+  const place = branches.length === 1 ? branches[0] : branches.find((branch) => branch.name === receipt.branch)
+  return (
+    <>
+      <div className="sale-print-head">
+        <div>
+          {company?.logoUrl != null && <img src={company.logoUrl} alt="" />}
+          <div className="sale-print-strong sale-print-name">{receipt.business}</div>
+          {receipt.branch && <div>{receipt.branch}</div>}
+          {place?.address && <div>{place.address}</div>}
+          {company?.phone && <div>{company.phone}</div>}
+        </div>
+        <div className="sale-print-right">
+          <div className="sale-print-strong sale-print-name">Receipt</div>
+          <div>No. {receipt.number}</div>
+          <div>{receipt.when}</div>
+          {receipt.billFor && <div>{receipt.billFor}</div>}
+        </div>
+      </div>
+      <table className="sale-print-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {receipt.rows.map((row) => (
+            <tr key={row.key}>
+              <td>{row.name ?? row.label}</td>
+              <td>{row.quantity}</td>
+              <td>{row.unitPrice != null ? formatMoney(row.unitPrice) : '-'}</td>
+              <td>{row.amount != null ? formatMoney(row.amount) : '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }

@@ -56,7 +56,7 @@ export const PERMISSION_CATEGORIES: { label: string; codes: string[] }[] = [
   },
   {
     label: 'Company & analytics',
-    codes: [PERMISSIONS.MANAGE_COMPANY_PROFILE, PERMISSIONS.VIEW_ANALYTICS],
+    codes: [PERMISSIONS.MANAGE_COMPANY_PROFILE, PERMISSIONS.VIEW_ANALYTICS, PERMISSIONS.RECORD_EXPENSES],
   },
   {
     label: 'Branches',

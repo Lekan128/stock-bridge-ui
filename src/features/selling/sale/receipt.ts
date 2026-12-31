@@ -18,7 +18,16 @@ export interface ReceiptData {
   number: string
   when: string
   /** `side`: a side on a table's bill, printed under its meal (V99). */
-  rows: { key: string; label: string; amount: number | null; side?: boolean }[]
+  rows: {
+    key: string
+    label: string
+    amount: number | null
+    side?: boolean
+    /** The label's parts, for the full page's columns (V125): "Rice", "2 bags", and the price of one. */
+    name?: string
+    quantity?: string
+    unitPrice?: number
+  }[]
   /** A table's bill: "Table 5", "VIP", or the name it was opened for. */
   billFor?: string
   /** Charges and taxes (V100): added on top show before the total, included ones under it. */
@@ -38,6 +47,10 @@ export interface ReceiptData {
 /** The receipt's number: the last six of the sale id, as on a carbon-copy book. */
 export function receiptNumber(saleId: string): string {
   return saleId.replace(/-/g, '').slice(-6).toUpperCase()
+}
+
+function priceOfOne(amount: number | null | undefined, quantity: number): number | undefined {
+  return amount == null || !(quantity > 0) ? undefined : amount / quantity
 }
 
 function whenText(at: number | string): string {
@@ -60,6 +73,9 @@ export function receiptFromRecorded(sale: RecordedSale, catalogue: UnitOfMeasure
           key: recorded.line.key,
           label: `${recorded.line.product.name} × ${formatNumber(recorded.line.quantity)}${unit}`,
           amount: recorded.amount,
+          name: recorded.line.product.name,
+          quantity: `${formatNumber(recorded.line.quantity)}${unit}`,
+          unitPrice: priceOfOne(recorded.amount, recorded.line.quantity),
         }
       }),
     total: sale.total,
@@ -102,6 +118,9 @@ export function receiptFromDetail(sale: SaleDetail, business: string): ReceiptDa
         key: line.movementId,
         label: `${side ? '+ ' : ''}${line.productName} × ${formatNumber(quantity)}${unit}`,
         amount: line.saleAmount ?? null,
+        name: `${side ? '+ ' : ''}${line.productName}`,
+        quantity: `${formatNumber(quantity)}${unit}`,
+        unitPrice: priceOfOne(line.saleAmount, quantity),
         side,
       }
     }),

@@ -182,6 +182,11 @@ const SalesPage = lazy(() =>
     default: m.SalesPage,
   })),
 )
+const ExpensesPage = lazy(() =>
+  import('@/features/expenses/ExpensesPage').then((m) => ({
+    default: m.ExpensesPage,
+  })),
+)
 // Transfers between branches (MULTI_BRANCH_UX_PLAN.md §5.4-5.7): one chunk for the three screens,
 // which only a company with two branches ever opens - one, so Send can move to the waybill offline.
 const TransfersPage = lazy(() => import('@/features/transfers/screens').then((m) => ({ default: m.TransfersPage })))
@@ -862,6 +867,14 @@ export function AppRoutes() {
             element={
               <RequirePermission permission={PERMISSIONS.VIEW_ANALYTICS}>
                 <SalesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="expenses"
+            element={
+              <RequirePermission anyOf={[PERMISSIONS.RECORD_EXPENSES, PERMISSIONS.VIEW_ANALYTICS]}>
+                <ExpensesPage />
               </RequirePermission>
             }
           />
