@@ -10,6 +10,7 @@ import { isAppError } from '@/types/api'
 import { usePushReceived } from '@/features/push/usePushReceived'
 import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { formatNumber } from '@/features/products/unitCopy'
+import { openFor, sentClock } from '@/features/selling/bills/billsApi'
 import { dontSend, ticketItems, ticketsApi, type Ticket, type TicketArea } from '@/features/selling/tickets/ticketsApi'
 
 const AREA_KEY = (branchId: string) => `tickets-area:${branchId}`
@@ -241,9 +242,7 @@ const KIND_HEAD: Record<Ticket['kind'], { className: string; word?: string }> = 
   ADDED: { className: 'bg-warning-50 text-warning-800', word: 'Added' },
 }
 
-function timeOf(iso: string | undefined): string {
-  return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
-}
+const timeOf = sentClock
 
 function TicketCard({
   ticket,
@@ -281,7 +280,7 @@ function TicketCard({
             </span>
           ) : (
             <span className={`block font-semibold ${minutes >= 20 ? 'text-danger-700' : 'text-neutral-700'}`}>
-              {minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60}`}
+              {openFor(ticket.createdAt)}
             </span>
           )}
         </p>

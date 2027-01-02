@@ -1,24 +1,28 @@
 import { useWorkArea } from '@/features/branches/workArea'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronDown, Download } from 'lucide-react'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
 import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { Button, buttonClassName } from '@/components/Button'
 import { DateRangeControl } from '@/components/analytics/DateRangeControl'
-import { toApiDateTime, todayRange, type DateRange } from '@/components/analytics/dateRange'
+import { rangeFromSearch, toApiDateTime, todayRange, type DateRange } from '@/components/analytics/dateRange'
 import { formatDateRange } from '@/components/analytics/formatters'
 import { EmptyState } from '@/components/EmptyState'
 import { useToast } from '@/components/useToast'
 import { useApiQuery } from '@/data/useApiQuery'
+import { SmallSelect } from '@/components/SmallSelect'
+import { PartsBar } from '@/components/summary/bars'
+import { useSalesPace } from '@/features/selling/sales/useSalesPace'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useOutboxState } from '@/features/outbox/useOutbox'
 import { formatNumber, stockUnitWord } from '@/features/products/unitCopy'
 import { formatMoney } from '@/features/selling/money'
 import { SaleDetailSheet } from '@/features/selling/sales/SaleDetailSheet'
 import { salesReportApi } from '@/features/selling/sales/salesReportApi'
 import { CANCEL_REASON_LABELS } from '@/features/selling/sale/cancelReasons'
-import { PaymentChip, type SalePaymentMethod } from '@/features/selling/sale/payment'
+import { PaymentChip } from '@/features/selling/sale/payment'
 import type { PaymentTotals, SalesFilter, SalesGrouping, SalesReport, SalesReportRow, SalesTotals } from '@/features/selling/sales/types'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { downloadBlob } from '@/utils/downloadBlob'
@@ -57,7 +61,8 @@ export function SalesPage() {
   const { showToast } = useToast()
   const { ops } = useOutboxState()
   const canSell = user?.type === 'tenant' && user.permissions.includes(PERMISSIONS.STOCK_OUT)
-  const [range, setRange] = useState<DateRange>(todayRange)
+  const [searchParams] = useSearchParams()
+  const [range, setRange] = useState<DateRange>(() => rangeFromSearch(searchParams) ?? todayRange())
   const [tab, setTab] = useState<SalesGrouping>('sale')
   // "By branch" only in "All branches" at a multi-branch company (rule 1; at a branch it is one row).
   const branch = useOptionalWorkingBranch()
@@ -91,6 +96,9 @@ export function SalesPage() {
     enabled: recordsSales && filter != null,
     keepPrevious: true,
   })
+  // The same comparison as the dashboard's, for the same days.
+  const pace = useSalesPace(range, recordsSales)
+  const isLaptop = useMediaQuery('(min-width: 1024px)')
   const report = filter == null ? base.data : shown.data
   const totals = base.data?.totals
   const loading = filter == null ? base.loading : shown.loading
@@ -131,26 +139,28 @@ export function SalesPage() {
 
   const left = totals ? totals.unpricedLineCount + totals.unknownCostLineCount : 0
   const isToday = range.preset === 'today'
+  const paid = totals?.byPayment && totals.saleCount > 0 ? <HowTheyPaid paid={totals.byPayment} ring={isLaptop} /> : null
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Sales</h1>
-          <p className="mt-1 text-sm text-neutral-500">{formatDateRange(range.from, range.to)}</p>
+          <p className="mt-0.5 text-sm text-neutral-500">{formatDateRange(range.from, range.to)}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <DateRangeControl value={range} onChange={setRange} />
-          <Button variant="secondary" onClick={() => void exportIt()} loading={exporting}>
+        <div className="flex shrink-0 items-stretch gap-2">
+          <DateRangeControl value={range} onChange={setRange} align="end" />
+          <Button variant="secondary" aria-label="Export" onClick={() => void exportIt()} loading={exporting} className="max-md:px-3">
             <Download className="h-4 w-4" aria-hidden="true" />
-            Export
+            <span className="hidden md:inline">Export</span>
           </Button>
         </div>
       </div>
 
       {/* One figure; everything else on the page explains it. */}
       {totals && (
-        <section aria-label="Sales total" className="flex flex-col gap-1">
+        <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <section aria-label="Sales total" className="flex min-w-0 flex-col gap-1">
           <p className="text-3xl font-semibold tabular-nums text-neutral-900" data-sales-total>
             {formatMoney(totals.salesAmount)}
           </p>
@@ -164,9 +174,14 @@ export function SalesPage() {
               </>
             )}
           </p>
+          {pace.data?.comparison && (
+            <p className="text-sm text-neutral-600 first-letter:uppercase" data-sales-comparison>
+              {pace.data.comparison}
+            </p>
+          )}
+          {!isLaptop && paid}
           {/* Step 10 (V100): charges and taxes, apart from the food and drinks - taxes to pay over, service to share. */}
           {totals.charges && totals.charges.length > 0 && <ChargesLine totals={totals} />}
-          {totals.byPayment && totals.saleCount > 0 && <PaymentTotalsRow paid={totals.byPayment} />}
           {left > 0 && (
             <p className="text-sm text-neutral-600">
               Profit leaves out {formatNumber(left)} {left === 1 ? 'sale' : 'sales'}:{' '}
@@ -195,24 +210,22 @@ export function SalesPage() {
             </p>
           )}
         </section>
+        {isLaptop && paid}
+        </div>
       )}
 
       {/* Five tabs don't fit a phone without one being cut off at the edge, which reads as broken;
           there it is one labelled choice instead. */}
-      <label className="flex items-center gap-2 text-sm font-medium text-neutral-700 sm:hidden">
-        View
-        <select
-          value={tab}
-          onChange={(event) => setTab(event.target.value as SalesGrouping)}
-          className="min-h-11 flex-1 rounded-md border border-neutral-300 bg-white px-3 text-base text-neutral-900"
-        >
+      <div className="flex items-center gap-2 text-sm font-medium text-neutral-700 sm:hidden">
+        <span aria-hidden="true">View</span>
+        <SmallSelect label="View" value={tab} onChange={(value) => setTab(value as SalesGrouping)}>
           {shownTabs.map((option) => (
             <option key={option.value} value={option.value}>
               {option.value === 'sale' ? 'Each sale' : option.label}
             </option>
           ))}
-        </select>
-      </label>
+        </SmallSelect>
+      </div>
       <div role="tablist" aria-label="Show sales" className="hidden gap-1 self-start rounded-md border border-neutral-200 bg-neutral-50 p-0.5 sm:flex">
         {shownTabs.map((option) => (
           <button
@@ -447,10 +460,6 @@ function BreakdownTable({ report, tab }: { report: SalesReport; tab: SalesGroupi
 
 /** "₦3,700 profit (11.3%)", or nothing when no line has both a price and a cost. */
 /**
- * Cash, Transfer and Card for the range, each a picture, an amount and how many sales (selling till
- * Step 1). Sales from before payments were recorded are said underneath, never counted as cash.
- */
-/**
  * "+ ₦29,626 charges and taxes", opening to each one and what came in all told (owner, 2026-11-19). The big figure and
  * the profit are the food and drinks only - taxes aren't the business's money - so charges already in the prices come
  * out of them and sit here with the rest.
@@ -485,27 +494,61 @@ function ChargesLine({ totals }: { totals: SalesTotals }) {
   )
 }
 
-function PaymentTotalsRow({ paid }: { paid: PaymentTotals }) {
-  const boxes: { method: SalePaymentMethod; amount: number; sales: number }[] = [
-    { method: 'CASH', amount: paid.cashAmount, sales: paid.cashSales },
-    { method: 'TRANSFER', amount: paid.transferAmount, sales: paid.transferSales },
-    { method: 'CARD', amount: paid.cardAmount, sales: paid.cardSales },
+/**
+ * How customers paid (owner, 2027-01-01): a ring beside the day's total on a laptop, a thin bar under it on a phone so
+ * the list stays near. Every way is named with its amount and how many sales, so the colours are never all there is.
+ */
+function HowTheyPaid({ paid, ring }: { paid: PaymentTotals; ring: boolean }) {
+  const ways: { method: 'CASH' | 'TRANSFER' | 'CARD'; label: string; amount: number; sales: number; color: string; stroke: string }[] = [
+    { method: 'CASH', label: 'Cash', amount: paid.cashAmount, sales: paid.cashSales, color: 'bg-primary-900', stroke: '#08205b' },
+    { method: 'TRANSFER', label: 'Transfer', amount: paid.transferAmount, sales: paid.transferSales, color: 'bg-primary-500', stroke: '#3b82f6' },
+    { method: 'CARD', label: 'Card', amount: paid.cardAmount, sales: paid.cardSales, color: 'bg-primary-300', stroke: '#8bb7fc' },
   ]
+  const all = ways.reduce((sum, way) => sum + Math.max(0, way.amount), 0)
+  const count = (sales: number) => `${formatNumber(sales)} ${sales === 1 ? 'sale' : 'sales'}`
   return (
-    <div className="mt-2 flex flex-col gap-1">
-      <ul className="grid grid-cols-3 gap-2" aria-label="By how they paid">
-        {boxes.map((box) => (
-          <li key={box.method} className="flex min-w-0 flex-col items-start gap-1 rounded-lg border border-neutral-200 bg-white px-3 py-2">
-            <PaymentChip method={box.method} />
-            <span className="text-base font-semibold tabular-nums text-neutral-900" data-payment-total={box.method}>
-              {formatMoney(box.amount)}
-            </span>
-            <span className="text-xs text-neutral-500 tabular-nums">
-              {formatNumber(box.sales)} {box.sales === 1 ? 'sale' : 'sales'}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <section aria-label="How they paid" className={ring ? 'rounded-lg border border-neutral-200 bg-white px-4 py-3' : 'mt-2 flex flex-col gap-2'}>
+      {ring ? (
+        <>
+          <div className="flex items-center gap-4">
+            <Ring parts={ways.map((way) => ({ value: Math.max(0, way.amount), stroke: way.stroke }))} all={all} />
+            <div className="min-w-0 flex-1">
+            <h2 className="mb-1.5 text-sm font-semibold text-neutral-900">How they paid</h2>
+            <ul className="flex flex-col gap-1" aria-label="By how they paid">
+              {ways.map((way) => (
+                <li key={way.method} className="flex items-center gap-2 text-sm">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${way.color}`} aria-hidden="true" />
+                  <PaymentChip method={way.method} />
+                  <span className="text-[13px] whitespace-nowrap text-neutral-600 tabular-nums">{count(way.sales)}</span>
+                  <span className="ml-auto font-semibold text-neutral-900 tabular-nums" data-payment-total={way.method}>
+                    {formatMoney(way.amount)}
+                  </span>
+                  <span className="w-9 text-right text-neutral-600 tabular-nums">{all > 0 ? Math.round((Math.max(0, way.amount) / all) * 100) : 0}%</span>
+                </li>
+              ))}
+            </ul>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <PartsBar parts={ways.map((way) => ({ key: way.method, value: way.amount, color: way.color }))} />
+          <ul className="grid grid-cols-3 gap-2" aria-label="By how they paid">
+            {ways.map((way) => (
+              <li key={way.method} className="min-w-0 text-[13px] text-neutral-600">
+                <span className="flex items-center gap-1.5">
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-sm ${way.color}`} aria-hidden="true" />
+                  {way.label}
+                </span>
+                <span className="block text-sm font-semibold text-neutral-900 tabular-nums" data-payment-total={way.method}>
+                  {formatMoney(way.amount)}
+                </span>
+                <span className="block text-xs tabular-nums">{count(way.sales)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {/* Step 12: the transfers split by account, to match against each bank's own record. */}
       {(paid.transferAccounts?.length ?? 0) > 0 && (
         <p className="text-xs text-neutral-600 tabular-nums" data-transfer-accounts>
@@ -525,7 +568,38 @@ function PaymentTotalsRow({ paid }: { paid: PaymentTotals }) {
           {paid.notRecordedSales === 1 ? 'sale' : 'sales'} recorded before payments were kept.
         </p>
       )}
-    </div>
+    </section>
+  )
+}
+
+function Ring({ parts, all }: { parts: { value: number; stroke: string }[]; all: number }) {
+  const radius = 50
+  const round = 2 * Math.PI * radius
+  const gap = parts.filter((part) => part.value > 0).length > 1 ? 2 : 0
+  let start = 0
+  return (
+    <svg viewBox="0 0 126 126" className="h-24 w-24 shrink-0 -rotate-90" aria-hidden="true">
+      {all === 0 && <circle cx="63" cy="63" r={radius} fill="none" stroke="#eef0f4" strokeWidth="22" />}
+      {parts.map((part) => {
+        if (part.value <= 0) return null
+        const length = (part.value / all) * round
+        const from = start
+        start += length
+        return (
+          <circle
+            key={part.stroke}
+            cx="63"
+            cy="63"
+            r={radius}
+            fill="none"
+            stroke={part.stroke}
+            strokeWidth="22"
+            strokeDasharray={`${Math.max(1, length - gap)} ${round}`}
+            strokeDashoffset={-from}
+          />
+        )
+      })}
+    </svg>
   )
 }
 

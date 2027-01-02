@@ -30,6 +30,8 @@ export interface MovementsOverTimePoint {
   outValue: number
   inQuantity: number
   outQuantity: number
+  /** What left other than by a sale, at what it cost. */
+  otherOutCost?: number
 }
 
 export type TopProductsMetric = 'value' | 'quantity'
@@ -46,4 +48,6 @@ export interface TopProductEntry {
 export interface AnalyticsDateRangeParams {
   from?: string
   to?: string
+  /** One branch picked on the page itself; else the branch being looked at. */
+  branchId?: string
 }

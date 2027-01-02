@@ -79,29 +79,39 @@ export function firstName(name: string): string {
 export function billLook(bill: BillSummary) {
   const ready = bill.ready ?? []
   const served = !!bill.allServed && ready.length === 0
+  const paid = bill.status === 'PAID'
   return {
+    paid,
     state: ready.length > 0 ? 'ready' : served ? 'served' : 'open',
     ready,
     served,
-    part: (bill.paid ?? 0) > 0,
+    part: !paid && (bill.paid ?? 0) > 0,
     box: served ? 'border-accent-300 bg-accent-50' : 'border-warning-300 bg-warning-50',
     money: served ? 'text-accent-800' : 'text-warning-900',
     meta: served ? 'text-accent-800' : 'text-warning-800',
   } as const
 }
 
-/** What a bill comes to: what's left once part is paid (Step 11), else what it comes to so far. */
+/** Paid, or what a bill comes to: what's left once part is paid (Step 11), else what it comes to so far. */
 export function billMoney(bill: BillSummary): string {
+  if (bill.status === 'PAID') return 'Paid'
   return (bill.paid ?? 0) > 0 ? `${formatMoney(bill.left ?? 0)} left` : formatMoney(bill.toPay ?? bill.total)
 }
 
-/** "Kitchen ready" in blue, or "All served" in green: one mark, however many areas. */
+/** "Kitchen ready" in blue, "Not served yet" once it's paid, or "All served" in green: one mark, however many areas. */
 export function BillMark({ bill, className = '' }: { bill: BillSummary; className?: string }) {
-  const { ready, served } = billLook(bill)
+  const { ready, served, paid } = billLook(bill)
   if (ready.length > 0) {
     return (
       <span className={`whitespace-nowrap rounded-full border border-primary-600 bg-primary-50 px-2 text-[11px] font-bold text-primary-700 ${className}`}>
         {ready.length === 1 ? `${ready[0]} ready` : `${ready.length} ready`}
+      </span>
+    )
+  }
+  if (paid) {
+    return (
+      <span className={`whitespace-nowrap rounded-full border border-warning-300 bg-white px-2 text-[11px] font-bold text-warning-900 ${className}`}>
+        Not served yet
       </span>
     )
   }
@@ -158,7 +168,7 @@ export function TillModeSwitch({
   )
 }
 
-/** The open bills at a branch, shared by the switch's count and the grid. */
+/** The open bills at a branch, and those paid with something still to serve; shared by the switch's count and the grid. */
 export function useOpenBills(branchId: string | undefined) {
   const online = useOnlineStatus()
   return useApiQuery<BillSummary[]>({
@@ -187,7 +197,8 @@ export function TablesView({ branch, header }: { branch: Branch; header: ReactNo
     return () => window.clearInterval(timer)
   }, [])
   const atTables = (bills.data ?? []).filter((bill) => bill.tableId)
-  const byTable = new Map(atTables.map((bill) => [bill.tableId!, bill]))
+  // New guests can have a bill while the last one's food is still coming: the open one is the table's.
+  const byTable = new Map([...atTables].sort((a, b) => Number(b.status === 'PAID') - Number(a.status === 'PAID')).map((bill) => [bill.tableId!, bill]))
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 lg:h-full lg:overflow-y-auto lg:p-6" data-tables>
@@ -234,7 +245,8 @@ export function TablesView({ branch, header }: { branch: Branch; header: ReactNo
 }
 
 /** "2 tables open · ₦30,500 to come", "4 open · ₦38,500 to come": what the open bills still owe. */
-export function ToCome({ open, what, className = '' }: { open: BillSummary[]; what?: (n: number) => string; className?: string }) {
+export function ToCome({ open: all, what, className = '' }: { open: BillSummary[]; what?: (n: number) => string; className?: string }) {
+  const open = all.filter((bill) => bill.status === 'OPEN')
   if (open.length === 0) return null
   return (
     <p className={`text-xs text-neutral-500 ${className}`}>

@@ -28,7 +28,9 @@ import { joinsUp, lineAmount, lineName, takenOffText, optionOf, unitsFor, type S
 import { useSaleBasket } from '@/features/selling/sale/useSaleBasket'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { useSellingNav } from '@/features/selling/sellingNav'
-import { billsApi, tableLabel, type Bill, type BillSummary, type SendStatus, type SentLine } from '@/features/selling/bills/billsApi'
+import { useUndoServed, type Served } from '@/features/selling/bills/useUndoServed'
+import type { JustPaid } from '@/features/selling/bills/AfterPaying'
+import { billsApi, sentClock, tableLabel, unserved, type Bill, type BillSummary, type SendStatus, type SentLine } from '@/features/selling/bills/billsApi'
 import { currencySign } from '@/utils/money'
 
 /** A meal a side can go with: a line on the bill already sent, or a new one. */
@@ -81,7 +83,9 @@ export function BillPage() {
     enabled: !!branch && online,
     refetchInterval: 20_000,
   })
-  const billId = params.get('id') ?? (tableId ? openBills.data?.find((open) => open.tableId === tableId)?.id : undefined)
+  // A table's open bill; with none, the paid one that still has something to serve.
+  const atTable = tableId ? (openBills.data ?? []).filter((open) => open.tableId === tableId) : []
+  const billId = params.get('id') ?? (atTable.find((open) => open.status === 'OPEN') ?? atTable[0])?.id
   const bill = useApiQuery<Bill>({
     queryKey: ['bill', billId ?? null],
     queryFn: () => billsApi.get(billId!),
@@ -102,6 +106,11 @@ export function BillPage() {
 
   const table = branch?.tables?.find((candidate) => candidate.id === (tableId ?? bill.data?.summary.tableId))
   const label = table ? tableLabel(table.name) : (bill.data?.summary.label ?? forName ?? 'Bill')
+  // Paid, and here because something on it isn't served yet (owner, 2027-01-02). What's added now is a new bill.
+  const isPaid = bill.data?.summary.status === 'PAID'
+  const paidElsewhere = (openBills.data ?? []).filter(
+    (open) => open.status === 'PAID' && open.id !== billId && (table ? open.tableId === table.id : !open.tableId && open.label === label),
+  )
   const sent = bill.data?.lines ?? []
   const live = sent.filter((line) => !line.takenOff)
   // Step 10: the food and drinks plus the branch's charges added on top, as they'd be paid now.
@@ -123,7 +132,7 @@ export function BillPage() {
   ]
   function mealsFor(sideAreaId: string | undefined): Meal[] {
     const sameKitchen = (productId: string) => !sideAreaId || areaOf(productId) === sideAreaId
-    const sentMeals: Meal[] = live
+    const sentMeals: Meal[] = (isPaid ? [] : live)
       .filter((line) => !line.withKey && !sideCategoryIds.includes(line.categoryId ?? '') && sameKitchen(line.productId))
       .map((line) => ({
         key: line.lineKey,
@@ -191,9 +200,10 @@ export function BillPage() {
     if (!branch || basket.lines.length === 0) return
     setSending(true)
     try {
-      let id = billId
+      let id = isPaid ? undefined : billId
       if (!id) {
-        const opened = await billsApi.start(branch.id, tableId ? { tableId } : { name: forName ?? '' })
+        const at = tableId ?? bill.data?.summary.tableId
+        const opened = await billsApi.start(branch.id, at ? { tableId: at } : { name: forName ?? bill.data?.summary.name ?? '' })
         id = opened.id
         if (!tableId) setParams({ id }, { replace: true })
       }
@@ -270,9 +280,11 @@ export function BillPage() {
       await queryClient.invalidateQueries({ queryKey: ['bills'] })
       void queryClient.invalidateQueries({ queryKey: ['cash-till'] })
       if (result.paid && result.sale) {
+        void queryClient.invalidateQueries({ queryKey: ['bill', billId] })
         setPeople(null)
-        showToast(`${label} paid.`, 'success')
-        navigate(nav.receipt(result.sale.saleId), { replace: true })
+        const toServe = unserved(bill.data).length > 0
+        showToast(toServe ? `${label} paid. It stays on ${table ? 'Tables' : 'Tabs'} until it’s served.` : `${label} paid.`, 'success')
+        navigate(nav.receipt(result.sale.saleId), { replace: true, state: { justPaid: true } satisfies JustPaid })
         return
       }
       if (result.bill) queryClient.setQueryData(['bill', billId], result.bill)
@@ -283,6 +295,45 @@ export function BillPage() {
       showToast(isAppError(error) ? error.message : "Couldn't record the payment. Try again.", 'error')
     } finally {
       setPaying(null)
+    }
+  }
+
+  const waiting = unserved(bill.data)
+  const [servingAll, setServingAll] = useState(false)
+  const undoServed = useUndoServed()
+  function showBill(next: Bill, ticketIds: string[] = []) {
+    queryClient.setQueryData(['bill', next.summary.id], next)
+    void queryClient.invalidateQueries({ queryKey: ['bills'] })
+    // Paid and now all served: nothing left to do here.
+    if (next.summary.status === 'PAID' && unserved(next).length === 0 && basket.lines.length === 0) {
+      queryClient.setQueriesData<BillSummary[]>({ queryKey: ['bills'] }, (list) => list?.filter((one) => one.id !== next.summary.id))
+      const served: Served = { label, ticketIds, at: Date.now() }
+      // Quick mode covers the toasts: its list shows this one itself (JustServed).
+      if (!nav.quick) {
+        showToast(`${label} served.`, 'success', {
+          action: {
+            label: 'Undo',
+            onAction: () =>
+              void undoServed(served).then((failed) =>
+                failed ? showToast(failed, 'error') : showToast(`Undone · ${label} is not served yet`, 'info'),
+              ),
+          },
+        })
+      }
+      navigate(table ? nav.tables : nav.bills, { replace: true, state: { served } })
+    }
+  }
+  async function serveAll() {
+    setServingAll(true)
+    try {
+      let next: Bill | undefined
+      for (const send of waiting) next = await billsApi.served(send.ticketId)
+      if (next) showBill(next, waiting.map((send) => send.ticketId))
+    } catch (error) {
+      showToast(isAppError(error) ? error.message : "Couldn't change that. Try again.", 'error')
+      void queryClient.invalidateQueries({ queryKey: ['bill'] })
+    } finally {
+      setServingAll(false)
     }
   }
 
@@ -399,15 +450,24 @@ export function BillPage() {
   const panel = (
     <div className={`${typing ? 'hidden lg:flex' : 'flex'} flex-col gap-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:gap-0 lg:border-l lg:border-neutral-200 lg:bg-white`}>
       <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-4 lg:pt-3">
+        {paidElsewhere.map((other) => (
+          <button
+            key={other.id}
+            type="button"
+            onClick={() => navigate(nav.bill(`id=${other.id}`))}
+            className="mb-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-warning-300 bg-warning-50 px-3 py-2 text-left text-sm font-semibold text-warning-900"
+          >
+            <span>An earlier {noun} is paid, not served yet</span>
+            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        ))}
         {sent.length > 0 && (
           <SentLines
+            fixed={isPaid}
             billId={billId!}
             lines={sent}
             sends={bill.data?.sends ?? []}
-            onChanged={(next) => {
-              queryClient.setQueryData(['bill', billId], next)
-              void queryClient.invalidateQueries({ queryKey: ['bills'] })
-            }}
+            onChanged={showBill}
           />
         )}
         {newCount > 0 && (
@@ -489,6 +549,19 @@ export function BillPage() {
               <span className="text-xs font-normal opacity-85">{goesTo}</span>
             </Button>
           </>
+        ) : isPaid ? (
+          <div className="flex flex-col gap-2" data-paid-to-serve>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm font-semibold text-neutral-900">{waiting.length > 0 ? 'Paid · not served yet' : 'Paid'}</p>
+              <p className="text-xl font-semibold text-neutral-900 tabular-nums">{formatMoney(billTotal)}</p>
+            </div>
+            {waiting.length > 0 && (
+              <Button variant="action" className="min-h-12" loading={servingAll} onClick={() => void serveAll()}>
+                All served
+              </Button>
+            )}
+            <p className="text-center text-xs text-neutral-500">Anything you add now starts a new {noun}.</p>
+          </div>
         ) : live.length > 0 ? (
           <>
             {billCharges.some((charge) => !charge.included) && (
@@ -755,21 +828,24 @@ function stateOf(send: SendStatus): SendState {
   return send.servedAt ? 'served' : send.readyAt ? 'ready' : 'waiting'
 }
 
-function clock(iso: string | undefined): string {
-  return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
-}
+const clock = sentClock
+
 
 function SentLines({
   billId,
   lines,
   sends,
+  fixed,
   onChanged,
 }: {
   billId: string
   lines: SentLine[]
   /** Each area's part of each send, where tickets are on (V103): sent, ready, served. */
   sends: SendStatus[]
-  onChanged: (bill: Bill) => void
+  /** Paid: nothing comes off it here. */
+  fixed: boolean
+  /** `ticketIds`: the parts this tap served. */
+  onChanged: (bill: Bill, ticketIds?: string[]) => void
 }) {
   const { showToast } = useToast()
   const [asking, setAsking] = useState<string | null>(null)
@@ -790,7 +866,7 @@ function SentLines({
   async function serve(send: SendStatus, served: boolean) {
     setServing(send.ticketId)
     try {
-      onChanged(served ? await billsApi.served(send.ticketId) : await billsApi.notServed(send.ticketId))
+      onChanged(served ? await billsApi.served(send.ticketId) : await billsApi.notServed(send.ticketId), served ? [send.ticketId] : [])
     } catch (error) {
       showToast(isAppError(error) ? error.message : "Couldn't change that. Try again.", 'error')
     } finally {
@@ -808,6 +884,7 @@ function SentLines({
           line={line}
           side={!!line.withKey && keys.has(line.withKey)}
           state={line.takenOff ? null : state}
+          fixed={fixed}
           asking={asking === line.movementId}
           onAsk={() => setAsking(line.movementId)}
           onCancel={() => setAsking(null)}
@@ -896,6 +973,7 @@ function SentRow({
   line,
   side,
   state = null,
+  fixed,
   asking,
   onAsk,
   onCancel,
@@ -905,6 +983,7 @@ function SentRow({
   side: boolean
   /** Its area's part of the send (V103): the row takes that colour. */
   state?: SendState | null
+  fixed: boolean
   asking: boolean
   onAsk: () => void
   onCancel: () => void
@@ -942,7 +1021,7 @@ function SentRow({
           <span className={`text-sm tabular-nums ${off ? 'text-neutral-400 line-through' : 'text-neutral-700'}`}>
             {line.amount != null ? formatMoney(line.amount) : 'No price'}
           </span>
-          {!off && !asking && (
+          {!off && !asking && !fixed && (
             <button
               type="button"
               onClick={onAsk}

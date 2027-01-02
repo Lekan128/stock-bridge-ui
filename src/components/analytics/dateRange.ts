@@ -68,6 +68,24 @@ export function resolvePresetRange(preset: Exclude<DateRangePreset, 'custom'>, n
   }
 }
 
+/** Dates carried in a link (`?from&to`), so a page opens on the days of the figure that was tapped; null without good ones. */
+export function rangeFromSearch(search: URLSearchParams): DateRange | null {
+  const from = new Date(search.get('from') ?? NaN)
+  const to = new Date(search.get('to') ?? NaN)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return null
+  // The same days as a named choice read as that choice: "This Month", not its dates.
+  const named = PRESET_OPTIONS.find(({ value }) => {
+    if (value === 'custom') return false
+    const preset = resolvePresetRange(value)
+    return preset.from.getTime() === from.getTime() && preset.to.getTime() === to.getTime()
+  })
+  return { preset: named?.value ?? 'custom', from, to }
+}
+
+export function withDates(path: string, range: DateRange): string {
+  return `${path}${path.includes('?') ? '&' : '?'}${new URLSearchParams({ from: toApiDateTime(range.from), to: toApiDateTime(range.to) })}`
+}
+
 /** Today, start to end - the Sales page's question at closing time. */
 export function todayRange(): DateRange {
   return { preset: 'today', ...resolvePresetRange('today') }

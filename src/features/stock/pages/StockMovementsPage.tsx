@@ -28,6 +28,11 @@ import { useStockMovementReport } from '@/features/stock/hooks/useStockMovementR
 import { NO_REASON_LABEL, OUT_REASONS, outReasonLabel } from '@/features/stock/outReasons'
 import { useVendorOptions } from '@/features/vendors/hooks/useVendorOptions'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
+import { stockUnitWord } from '@/features/products/unitCopy'
+import { SmallSelect } from '@/components/SmallSelect'
+import { WithBreakdown } from '@/components/summary/Breakdown'
+import { MovementsBreakdown } from '@/features/stock/components/MovementsBreakdown'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 const PAGE_SIZE = 25
 
@@ -80,6 +85,8 @@ export function StockMovementsPage() {
   const { user } = useAuth()
   const permissions = user?.type === 'tenant' ? user.permissions : []
   const canViewVendors = permissions.includes(PERMISSIONS.VIEW_VENDORS)
+  // Amounts are for people who may see the company's figures (owner, 2027-01-01); the API leaves them out for the rest.
+  const seesMoney = permissions.includes(PERMISSIONS.VIEW_ANALYTICS)
 
   /**
    * Seeded from the query string, once, so that arriving from a dashboard card lands on the rows
@@ -168,6 +175,10 @@ export function StockMovementsPage() {
   }
 
   const rangeLabel = formatDateRange(range.from, range.to)
+  const isPhone = useMediaQuery('(max-width: 639px)')
+  // The charts are analytics: only for VIEW_ANALYTICS, as the API. They cover everything that moved, so they step
+  // aside when the list is narrowed to one kind or one supplier.
+  const seesCharts = seesMoney && direction === 'all' && !companyVendorId
   const showSkeleton = loading && movements.length === 0
 
   /** Any filter change resets to the first page — page 4 of the old filter means nothing here. */
@@ -177,122 +188,78 @@ export function StockMovementsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Stock movements</h1>
-          <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-            Everything you took in and gave out, with what it cost.
-            <span className="hidden sm:inline">
-              {' '}Dates are when the delivery or sale happened — not when it was entered — so backdated and imported stock
-              lands in the period it really belongs to.
-            </span>
+          <p className="mt-0.5 hidden max-w-2xl text-sm text-neutral-500 sm:block">
+            Everything you took in and gave out{seesMoney ? ', with what it cost' : ''}. Dates are when the delivery or sale happened — not when it was
+            entered — so backdated and imported stock lands in the period it really belongs to.
           </p>
         </div>
-        {/* The download is the ledger's: the moves list (newest first) has none. On a phone, its picture alone. */}
+        {/* The download is the ledger's: the moves list (newest first) has none. On a phone, its picture alone, with the
+            dates beside it as on Sales and Expenses. */}
         {!showingMoves && (
-          <Button variant="secondary" onClick={() => void exportIt()} loading={exporting} aria-label="Download">
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Download</span>
-          </Button>
+          <div className="flex shrink-0 items-stretch gap-2">
+            {isPhone && <DateRangeControl value={range} onChange={(next) => applyFilter(() => setRange(next))} align="end" />}
+            <Button variant="secondary" onClick={() => void exportIt()} loading={exporting} aria-label="Download" className="max-sm:px-3">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Download</span>
+            </Button>
+          </div>
         )}
       </div>
 
       {/* Every filter in one row under the title (owner, 2026-11-17): the figures, the area's line and the list below
-          all follow them. Each choice says what it is ("This month", "Everything", "Any supplier"), so no labels show. */}
-      {/* A phone: the period on its own line, the other two side by side under it - whole words, never cut. */}
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" data-movement-filters>
-        {!showingMoves && (
-          <div className="col-span-2 sm:col-span-1">
-            <DateRangeControl value={range} onChange={(next) => applyFilter(() => setRange(next))} />
-          </div>
-        )}
-        <div className="min-w-0">
-          <label htmlFor="direction" className="sr-only">
-            Show
-          </label>
-          <select
-            id="direction"
-            value={direction}
-            onChange={(event) => applyFilter(() => setDirection(event.target.value as DirectionFilter))}
-            className="w-full min-w-0 rounded-md border border-neutral-300 px-2 py-2 text-sm text-neutral-900 sm:w-auto sm:px-3 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-          >
-            {directions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
+          all follow them. Each choice says what it is ("This month", "Everything", "Any supplier"), so no labels show,
+          and each is only as wide as its words (owner, 2027-01-01). */}
+      <div className="flex flex-wrap items-center gap-2" data-movement-filters>
+        {!showingMoves && !isPhone && <DateRangeControl small value={range} onChange={(next) => applyFilter(() => setRange(next))} />}
+        <SmallSelect id="direction" label="Show" value={direction} onChange={(value) => applyFilter(() => setDirection(value as DirectionFilter))}>
+          {directions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SmallSelect>
 
         {/* Only once "Stock out" is chosen: a reason is a fact about stock-outs, and offering it
             beside "Everything" would be a filter that quietly hides every delivery. */}
         {reasonApplies && (
-          <div className="min-w-0">
-            <label htmlFor="reason" className="sr-only">
-              Reason
-            </label>
-            <select
-              id="reason"
-              value={reasonFilter}
-              onChange={(event) => applyFilter(() => setReasonFilter(event.target.value as '' | 'NONE' | OutReason))}
-              className="w-full min-w-0 rounded-md border border-neutral-300 px-2 py-2 text-sm text-neutral-900 sm:w-auto sm:px-3 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            >
-              <option value="">Any reason</option>
-              {OUT_REASONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-              <option value="NONE">{NO_REASON_LABEL}</option>
-            </select>
-          </div>
+          <SmallSelect id="reason" label="Reason" value={reasonFilter} onChange={(value) => applyFilter(() => setReasonFilter(value as '' | 'NONE' | OutReason))}>
+            <option value="">Any reason</option>
+            {OUT_REASONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <option value="NONE">{NO_REASON_LABEL}</option>
+          </SmallSelect>
         )}
 
         {showBranch && branch && (
-          <div className="min-w-0">
-            <label htmlFor="movement-branch" className="sr-only">
-              Branch
-            </label>
-            <select
-              id="movement-branch"
-              value={branchFilter}
-              onChange={(event) => applyFilter(() => setBranchFilter(event.target.value))}
-              className="w-full min-w-0 rounded-md border border-neutral-300 px-2 py-2 text-sm text-neutral-900 sm:w-auto sm:px-3 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            >
-              <option value="">Every branch</option>
-              {branch.branches.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SmallSelect id="movement-branch" label="Branch" value={branchFilter} onChange={(value) => applyFilter(() => setBranchFilter(value))}>
+            <option value="">Every branch</option>
+            {branch.branches.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </SmallSelect>
         )}
 
         {/* Hidden rather than disabled for a user without VIEW_VENDORS: the options would be a
             request they are not allowed to make, and an empty picker looks broken. */}
         {canViewVendors && !showingMoves && (
-          <div className="min-w-0">
-            <label htmlFor="supplier" className="sr-only">
-              Supplier
-            </label>
-            <select
-              id="supplier"
-              value={companyVendorId}
-              onChange={(event) => applyFilter(() => setCompanyVendorId(event.target.value))}
-              className="w-full min-w-0 rounded-md border border-neutral-300 px-2 py-2 text-sm text-neutral-900 sm:w-auto sm:px-3 focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            >
-              <option value="">Any supplier</option>
-              {vendors.map((vendor) => (
-                <option key={vendor.id} value={vendor.id}>
-                  {vendor.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SmallSelect id="supplier" label="Supplier" value={companyVendorId} onChange={(value) => applyFilter(() => setCompanyVendorId(value))}>
+            <option value="">Any supplier</option>
+            {vendors.map((vendor) => (
+              <option key={vendor.id} value={vendor.id}>
+                {vendor.name}
+              </option>
+            ))}
+          </SmallSelect>
         )}
-
       </div>
 
       {summary && showingAdjustments && !showingMoves && (
@@ -300,15 +267,15 @@ export function StockMovementsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Written off"
-              value={formatCurrency(summary.writtenOffCost ?? 0)}
-              subtitle={`${formatNumber(summary.writtenOffQuantity ?? 0)} units · ${rangeLabel}`}
+              value={seesMoney ? formatCurrency(summary.writtenOffCost ?? 0) : `${formatNumber(summary.writtenOffQuantity ?? 0)} units`}
+              subtitle={seesMoney ? `${formatNumber(summary.writtenOffQuantity ?? 0)} units · ${rangeLabel}` : rangeLabel}
               icon={SlidersHorizontal}
             />
           </div>
           <p className="text-sm text-neutral-600" data-adjustments-note>
-            Counts that found less than the records, and stock given out as damaged, expired or lost, at what it cost. A
+            Counts that found less than the records, and stock given out as damaged, expired or lost{seesMoney ? ', at what it cost' : ''}. A
             count that found more is taken off.
-            {(summary.writtenOffUnpricedCount ?? 0) > 0 && (
+            {seesMoney && (summary.writtenOffUnpricedCount ?? 0) > 0 && (
               <>
                 {' '}
                 {formatNumber(summary.writtenOffUnpricedCount ?? 0)}{' '}
@@ -324,12 +291,16 @@ export function StockMovementsPage() {
       {summary && !showingAdjustments && !showingMoves && (
         <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-neutral-200 bg-white tabular-nums sm:hidden" data-figures-compact>
           {[
-            ['Stock in value', formatCurrency(summary.inValue)],
-            ['Stock out value', formatCurrency(recordsSales && summary.salesAmount != null ? summary.salesAmount + summary.otherOutCost : summary.outValue)],
+            ...(seesMoney
+              ? [
+                  ['Stock in value', formatCurrency(summary.inValue ?? 0)],
+                  ['Stock out value', formatCurrency(recordsSales && summary.salesAmount != null ? summary.salesAmount + (summary.otherOutCost ?? 0) : (summary.outValue ?? 0))],
+                ]
+              : []),
             ['Units in', formatNumber(summary.inQuantity)],
             ['Units out', formatNumber(summary.outQuantity)],
           ].map(([label, value], index) => (
-            <div key={label} className={`px-3 py-2.5 ${index % 2 === 0 ? 'border-r' : ''} ${index < 2 ? 'border-b' : ''} border-neutral-200`}>
+            <div key={label} className={`px-3 py-2.5 ${index % 2 === 0 ? 'border-r' : ''} ${seesMoney && index < 2 ? 'border-b' : ''} border-neutral-200`}>
               <dt className="text-xs text-neutral-500">{label}</dt>
               <dd className="text-base font-semibold text-neutral-900">{value}</dd>
             </div>
@@ -337,26 +308,28 @@ export function StockMovementsPage() {
         </dl>
       )}
       {summary && !showingAdjustments && !showingMoves && (
-        <div className="hidden gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`hidden gap-4 sm:grid sm:grid-cols-2 ${seesMoney ? 'lg:grid-cols-4' : ''}`}>
+          {seesMoney && (
           <StatCard
             label="Stock in value"
-            value={formatCurrency(summary.inValue)}
+            value={formatCurrency(summary.inValue ?? 0)}
             subtitle={`${formatNumber(summary.inMovementCount)} deliveries · ${rangeLabel}`}
             icon={PackagePlus}
           />
+          )}
           {/* §6.9: with selling on, the card keeps its place and splits in two - what sales went
               for, and every other stock-out at what it cost. The two add up to the figure. */}
-          {recordsSales && summary.salesAmount != null ? (
+          {!seesMoney ? null : recordsSales && summary.salesAmount != null ? (
             <StatCard
               label="Stock out value"
-              value={formatCurrency(summary.salesAmount + summary.otherOutCost)}
-              subtitle={`${formatCurrency(summary.salesAmount)} sales · ${formatCurrency(summary.otherOutCost)} other stock out`}
+              value={formatCurrency(summary.salesAmount + (summary.otherOutCost ?? 0))}
+              subtitle={`${formatCurrency(summary.salesAmount)} sales · ${formatCurrency(summary.otherOutCost ?? 0)} other stock out`}
               icon={PackageMinus}
             />
           ) : (
             <StatCard
               label="Stock out value"
-              value={formatCurrency(summary.outValue)}
+              value={formatCurrency(summary.outValue ?? 0)}
               subtitle={`${formatNumber(summary.outMovementCount)} issues · ${rangeLabel}`}
               icon={PackageMinus}
             />
@@ -379,7 +352,7 @@ export function StockMovementsPage() {
       {/* Step 6: an area that makes what is sold - what the plates took, and what counts found used on top. Managers
           only, and only when one area is chosen. */}
       {!showingMoves && canManageInventory && areaBranch && work.area && (
-        <AreaUseLine branchId={areaBranch.id} areaId={work.area.id} range={range} rangeLabel={rangeLabel} />
+        <AreaUseLine branchId={areaBranch.id} areaId={work.area.id} range={range} rangeLabel={rangeLabel} seesMoney={seesMoney} />
       )}
 
       {/* Multiple branches (MULTI_BRANCH_BUILD_PLAN.md §4.3): at one branch, stock moved to and from the
@@ -397,12 +370,13 @@ export function StockMovementsPage() {
       {summary &&
         !showingAdjustments &&
         !showingMoves &&
-        (summary.unpricedInCount > 0 ||
-          (requiresSellingPrice && summary.unpricedOutCount > 0) ||
-          (summary.unpricedSaleCount ?? 0) > 0 ||
+        ((seesMoney &&
+          (summary.unpricedInCount > 0 ||
+            (requiresSellingPrice && summary.unpricedOutCount > 0) ||
+            (summary.unpricedSaleCount ?? 0) > 0)) ||
           summary.adjustmentCount > 0) && (
         <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
-          {summary.unpricedInCount > 0 && (
+          {seesMoney && summary.unpricedInCount > 0 && (
             <>
               {formatNumber(summary.unpricedInCount)} deliveries in this range have no price recorded,
               so their units are counted but their value is not.{' '}
@@ -410,10 +384,10 @@ export function StockMovementsPage() {
           )}
           {/* A stock-out with no price is ordinary - used, spoilt, sent away - so only a sale's
               missing price is a gap worth saying (a marketplace seller's every stock-out is one). */}
-          {requiresSellingPrice && summary.unpricedOutCount > 0 && (
+          {seesMoney && requiresSellingPrice && summary.unpricedOutCount > 0 && (
             <>{formatNumber(summary.unpricedOutCount)} stock-outs have no price recorded. </>
           )}
-          {!requiresSellingPrice && (summary.unpricedSaleCount ?? 0) > 0 && (
+          {seesMoney && !requiresSellingPrice && (summary.unpricedSaleCount ?? 0) > 0 && (
             <>
               {formatNumber(summary.unpricedSaleCount ?? 0)} {summary.unpricedSaleCount === 1 ? 'sale has' : 'sales have'} no price.{' '}
             </>
@@ -440,6 +414,7 @@ export function StockMovementsPage() {
 
       {showingMoves && areaBranch && (direction === 'REQUESTS' ? <RequestsList branchId={areaBranch.id} /> : <MovesList branchId={areaBranch.id} />)}
 
+      <WithBreakdown breakdown={seesCharts && !(summary && totalElements === 0) ? <MovementsBreakdown range={range} branchId={filteredBranch} recordsSales={recordsSales && summary?.salesAmount != null} /> : null}>
       {!showingMoves && error && (
         <ErrorState
           variant={movements.length > 0 ? 'inline' : 'block'}
@@ -466,7 +441,7 @@ export function StockMovementsPage() {
       )}
 
       {!showingMoves && !showSkeleton && !error && (
-        <p className="-mb-3 text-sm text-neutral-500">
+        <p className="-mb-2 text-sm text-neutral-500">
           {formatNumber(totalElements)} movement{totalElements === 1 ? '' : 's'}
         </p>
       )}
@@ -486,7 +461,7 @@ export function StockMovementsPage() {
                     <span className={`shrink-0 font-semibold tabular-nums ${out ? 'text-warning-700' : 'text-accent-700'}`}>
                       {movement.movementType === 'ADJUSTMENT' || movement.movementType === 'MOVE' ? '' : out ? '−' : '+'}
                       {formatNumber(Math.abs(movement.quantity))}
-                      {movement.unitOfMeasure && <span className="ml-1 text-xs font-normal text-neutral-500">{movement.unitOfMeasure.toLowerCase()}</span>}
+                      {movement.unitOfMeasure && <span className="ml-1 text-xs font-normal text-neutral-500">{stockUnitWord(movement.unitOfMeasure.toLowerCase(), Math.abs(movement.quantity))}</span>}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-600">
@@ -495,7 +470,7 @@ export function StockMovementsPage() {
                     {where && <span>{where} ·</span>}
                     {showBranch && <span>{nameOf(movement.branchId) ?? '—'} ·</span>}
                     <span>{formatDateTime(movement.occurredAt ?? movement.createdAt)}</span>
-                    {movement.lineValue != null && <span>· {formatCurrency(movement.lineValue)}</span>}
+                    {seesMoney && movement.lineValue != null && <span>· {formatCurrency(movement.lineValue)}</span>}
                   </div>
                   {(movement.note || movement.companyVendorName) && (
                     <p className="text-xs text-neutral-500">
@@ -515,42 +490,41 @@ export function StockMovementsPage() {
             aria-label="Stock movements"
             className={`hidden overflow-x-auto rounded-lg border border-neutral-200 bg-white transition-opacity md:block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${loading ? 'opacity-50' : ''}`}
           >
-            <table className="w-full min-w-[56rem] text-sm">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500">
+            {/* Two lines a row, so nothing the old ten columns said is lost and the charts fit beside it. */}
+            <table className="w-full min-w-[34rem] text-sm">
+              <thead className="border-b border-neutral-200 text-left text-[13px] text-neutral-600">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Date</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Product</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Type</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Quantity</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Unit price</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Value</th>
-                  {showBranch && <th scope="col" className="px-4 py-2.5 font-medium">Branch</th>}
-                  {areaBranch && <th scope="col" className="px-4 py-2.5 font-medium">Area</th>}
-                  <th scope="col" className="px-4 py-2.5 font-medium">Supplier</th>
-                  <th scope="col" className="px-4 py-2.5 font-medium">Note</th>
+                  <th scope="col" className="px-3.5 py-2.5 font-medium">Date</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Product</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">Type</th>
+                  <th scope="col" className="px-3 py-2.5 text-right font-medium">Quantity</th>
+                  {seesMoney && <th scope="col" className="px-3.5 py-2.5 text-right font-medium">Value</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {movements.map((movement) => {
                   const badge = MOVEMENT_BADGE[movement.movementType]
+                  const where = [
+                    showBranch && nameOf(movement.branchId),
+                    movement.movementType === 'MOVE' ? routeOf(movement) : areaBranch && areaName(movement.areaId),
+                  ].filter(Boolean)
+                  const about = [movement.companyVendorName, movement.note].filter(Boolean)
                   return (
                     <tr key={movement.id} className="align-top">
-                      <td className="whitespace-nowrap px-4 py-3 text-neutral-600">
+                      <td className="px-3.5 py-2.5 text-neutral-700">
                         {/* occurredAt, falling back to createdAt for any row written before V20
                             gave the two separate meanings. */}
-                        {formatDateTime(movement.occurredAt ?? movement.createdAt)}
+                        <span className="whitespace-nowrap">{formatDateTime(movement.occurredAt ?? movement.createdAt)}</span>
+                        {where.length > 0 && <span className="mt-0.5 block text-xs text-neutral-500">{where.join(' · ')}</span>}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <span className="font-medium text-neutral-900">{movement.productName ?? '—'}</span>
-                        {movement.productSku && (
-                          <span className="mt-0.5 block font-mono text-xs text-neutral-500">
-                            {movement.productSku}
-                          </span>
-                        )}
+                        {movement.productSku && <span className="mt-0.5 block font-mono text-xs break-all text-neutral-500">{movement.productSku}</span>}
+                        {about.length > 0 && <span className="mt-0.5 block text-xs text-neutral-500">{about.join(' · ')}</span>}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2.5">
                         <Badge variant={badge.variant}>{badge.label}</Badge>
-                        {/* Why it went out, under the badge rather than in a ninth column. */}
+                        {/* Why it went out, under the badge rather than in a column. */}
                         {movement.outReason && (
                           <span className="mt-1 block text-xs text-neutral-600">
                             {outReasonLabel(movement.outReason)}
@@ -560,32 +534,18 @@ export function StockMovementsPage() {
                             {movement.count ? ' · count' : ''}
                           </span>
                         )}
-                        {/* Where a move went, here when there is no Area column to say it (every branch). */}
-                        {movement.movementType === 'MOVE' && !areaBranch && (
-                          <span className="mt-1 block text-xs text-neutral-600">{routeOf(movement)}</span>
-                        )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-900">
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap text-neutral-900 tabular-nums">
                         {formatNumber(movement.quantity)}
-                        {movement.unitOfMeasure && (
-                          <span className="ml-1 text-xs text-neutral-500">{movement.unitOfMeasure}</span>
-                        )}
+                        {movement.unitOfMeasure && <span className="ml-1 text-xs text-neutral-500">{stockUnitWord(movement.unitOfMeasure.toLowerCase(), Math.abs(movement.quantity))}</span>}
                       </td>
                       {/* Em dash, never ₦0.00 — "no price recorded" is not "it was free". */}
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-neutral-600">
-                        {movement.unitPriceAtTime == null ? '—' : formatCurrency(movement.unitPriceAtTime)}
+                      {seesMoney && (
+                      <td className="px-3.5 py-2.5 text-right whitespace-nowrap tabular-nums">
+                        <span className="font-medium text-neutral-900">{movement.lineValue == null ? '—' : formatCurrency(movement.lineValue)}</span>
+                        {movement.unitPriceAtTime != null && <span className="mt-0.5 block text-xs text-neutral-500">{formatCurrency(movement.unitPriceAtTime)} each</span>}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums font-medium text-neutral-900">
-                        {movement.lineValue == null ? '—' : formatCurrency(movement.lineValue)}
-                      </td>
-                      {showBranch && <td className="px-4 py-3 text-neutral-600">{nameOf(movement.branchId) ?? '—'}</td>}
-                      {areaBranch && (
-                        <td className="whitespace-nowrap px-4 py-3 text-neutral-600">
-                          {movement.movementType === 'MOVE' ? routeOf(movement) : (areaName(movement.areaId) ?? '—')}
-                        </td>
                       )}
-                      <td className="px-4 py-3 text-neutral-600">{movement.companyVendorName ?? '—'}</td>
-                      <td className="max-w-xs px-4 py-3 text-neutral-500">{movement.note ?? '—'}</td>
                     </tr>
                   )
                 })}
@@ -596,6 +556,7 @@ export function StockMovementsPage() {
           <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
         </>
       )}
+      </WithBreakdown>
     </div>
   )
 }

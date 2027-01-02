@@ -1,18 +1,8 @@
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
-import { api } from '@/api/client'
-import { viewingAreaParams, viewingBranchId } from '@/features/branches/viewingBranch'
-import { useApiQuery } from '@/data/useApiQuery'
+import { useStockWorth } from '@/features/selling/components/useStockWorth'
 import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { formatMoneyCompact } from '@/utils/money'
-
-interface StockWorth {
-  valueAtCost: number
-  valueAtSellingPrice: number
-  activeProductCount: number
-  productsWithoutCost: number
-  productsWithoutSellingPrice: number
-}
 
 /**
  * "Stock worth ₦4.2m at cost, ₦5.1m at your prices (40 have no selling price)" - one line above the
@@ -23,14 +13,7 @@ export function StockWorthLine() {
   const { user } = useAuth()
   const { recordsSales } = useSellingPolicy()
   const canSee = recordsSales && user?.type === 'tenant' && user.permissions.includes(PERMISSIONS.VIEW_ANALYTICS)
-  const { data } = useApiQuery<StockWorth>({
-    queryKey: ['stock-worth'],
-    // At a branch, what that branch holds is worth (V51).
-    queryFn: () => api.get<StockWorth>('/api/analytics/stock-worth', { params: { branchId: viewingBranchId(), ...viewingAreaParams() } }).then((r) => r.data),
-    fallbackError: "Couldn't work out what the stock is worth.",
-    enabled: canSee,
-    staleTime: 60_000,
-  })
+  const { data } = useStockWorth(canSee)
   if (!canSee || !data || data.activeProductCount === 0) return null
   const missing = data.productsWithoutSellingPrice
   return (

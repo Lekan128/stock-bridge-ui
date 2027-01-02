@@ -7,7 +7,7 @@ import type { SalePaymentMethod } from '@/features/selling/sale/payment'
  */
 
 /** 'branch': one row per branch, in "All branches" (MULTI_BRANCH_UX_PLAN.md §4.3). */
-export type SalesGrouping = 'sale' | 'product' | 'day' | 'user' | 'category' | 'branch'
+export type SalesGrouping = 'sale' | 'product' | 'hour' | 'day' | 'user' | 'category' | 'branch'
 
 /** The leak filters, and the two "Fix these" lists. One at a time. */
 export type SalesFilter = 'belowUsualPrice' | 'belowCost' | 'cancelled' | 'unpriced' | 'noCost'
@@ -96,6 +96,8 @@ export interface SalesReportParams {
   groupBy: SalesGrouping
   filter?: SalesFilter | null
   productId?: string
+  /** One branch, chosen on the page; otherwise the one the top bar is at. */
+  branchId?: string
 }
 
 export type CostBasis = 'FIFO' | 'AVERAGE' | 'UNKNOWN' | 'ESTIMATE'

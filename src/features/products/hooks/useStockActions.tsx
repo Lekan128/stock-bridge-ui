@@ -36,6 +36,7 @@ export interface StockActions {
 export function useStockActions({
   onChanged,
   current,
+  enabled = true,
 }: {
   onChanged?: (product: Product) => void
   /**
@@ -44,9 +45,11 @@ export function useStockActions({
    * again ("Kitchen's books say 7" beside a page saying 6).
    */
   current?: Product | null
+  /** Off for someone who sees no products: nothing is asked for. */
+  enabled?: boolean
 } = {}): StockActions {
   const { showToast } = useToast()
-  const { options } = useUnitOfMeasureOptions()
+  const { options } = useUnitOfMeasureOptions(enabled)
   const [opened, setActive] = useState<{ kind: StockActionKind; product: Product } | null>(null)
   const active = opened && current && current.id === opened.product.id ? { ...opened, product: current } : opened
   // This phone's changes not yet folded into the figure: a count compares against the stock after

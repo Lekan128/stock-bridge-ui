@@ -57,6 +57,7 @@ import { formatMoney } from '@/features/selling/money'
 import { MySalesToday } from '@/features/selling/sale/MySalesToday'
 import { BillPage } from '@/features/selling/bills/BillPage'
 import { TablesView, rememberTillMode } from '@/features/selling/bills/TablesView'
+import { JustServed } from '@/features/selling/bills/JustServed'
 import { BillsView } from '@/features/selling/bills/BillsView'
 import { TicketsPage } from '@/features/selling/tickets/TicketsPage'
 import { SaleRecordPage } from '@/features/selling/sale/SaleRecordPage'
@@ -386,7 +387,10 @@ export function QuickModePage() {
               ) : billQuery ? (
                 <BillPage key={`${billQuery}-${params.get(billQuery)}`} />
               ) : tillBranch ? (
-                mode === 'bills' ? <BillsView branch={tillBranch} header={null} /> : <TablesView branch={tillBranch} header={null} />
+                <>
+                  <JustServed />
+                  {mode === 'bills' ? <BillsView branch={tillBranch} header={null} /> : <TablesView branch={tillBranch} header={null} />}
+                </>
               ) : null}
             </SellingNavContext.Provider>
           </div>

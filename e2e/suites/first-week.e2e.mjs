@@ -179,8 +179,11 @@ await check('products loaded by support tick the first item; the shop’s own fi
   const stockIn = await api(`/api/products/${productId}/stock/stock-in`, { token: owner.tokens.accessToken, method: 'POST', body: { quantity: 5, unitPrice: 40000 } })
   assert(stockIn.status < 300, `stock in: ${stockIn.status}`)
   await page.reload()
-  await checklist.getByText('1 stock change recorded.').waitFor({ timeout: 20000 })
-  await checklist.getByText('2 of 4 done').waitFor()
+  // The shop runs: the list folds to what comes next, and opens again.
+  await checklist.getByText('2 of 4 done').waitFor({ timeout: 20000 })
+  await checklist.getByText(/^Next: /).waitFor()
+  await checklist.getByRole('button', { name: 'See all' }).click()
+  await checklist.getByText('1 stock change recorded.').waitFor()
   await page.screenshot({ path: SHOTS + '5-ticking.png', fullPage: true })
   await context.close()
 })

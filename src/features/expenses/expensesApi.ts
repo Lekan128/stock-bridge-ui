@@ -58,6 +58,8 @@ export interface ExpenseReport {
   due: Expense[]
   /** At one branch: the whole company's own expenses, not counted here. */
   wholeCompanyLeftOut?: number
+  /** The last six months' totals, oldest first, ending with the month asked for ("2026-12"). */
+  months?: { month: string; amount: number }[]
   truncated: boolean
 }
 

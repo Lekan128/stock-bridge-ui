@@ -60,7 +60,7 @@ const amount = (value: number, unit?: string) => {
  * for an area that makes what is sold - what the plates took of its ingredients and, once counted, what was used on
  * top. Follows the page's period. Nothing at all where the plates took nothing (the page is as before).
  */
-export function AreaUseLine({ branchId, areaId, range, rangeLabel }: { branchId: string; areaId: string; range: DateRange; rangeLabel: string }) {
+export function AreaUseLine({ branchId, areaId, range, rangeLabel, seesMoney }: { branchId: string; areaId: string; range: DateRange; rangeLabel: string; seesMoney: boolean }) {
   const [open, setOpen] = useState(false)
   const from = toApiDateTime(range.from)
   const to = toApiDateTime(range.to)
@@ -80,7 +80,9 @@ export function AreaUseLine({ branchId, areaId, range, rangeLabel }: { branchId:
       ? use.usedOnTopCost > 0
         ? `Count found ${formatMoney(use.usedOnTopCost)} more used than sales`
         : 'Count matched sales'
-      : 'Counted · some ingredients have no cost'
+      : seesMoney
+        ? 'Counted · some ingredients have no cost'
+        : 'Counted'
     : `Sales used ${use.platesTookCost != null ? `${formatMoney(use.platesTookCost)} of ingredients` : 'its ingredients'} · not counted yet`
 
   // A phone has less room (owner, 2026-11-17: "the words are getting too much"): the same, in fewer words.
@@ -193,7 +195,7 @@ export function AreaUseLine({ branchId, areaId, range, rangeLabel }: { branchId:
             </span>
             <span className="hidden md:inline">
               {use.counted
-                ? '"More used" is what a count found gone beyond what sales used, at cost.'
+                ? '"More used" is what a count found gone beyond what sales used.'
                 : `Count the ${use.areaName ?? 'area'} to see whether it used more than sales did.`}
             </span>
           </p>
