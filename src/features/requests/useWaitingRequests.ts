@@ -13,10 +13,10 @@ const EVERY_MINUTE = 60_000
  * The requests waiting for this person to fill (STOCK_AREAS_PART_5.md): open, to an area they work in, at the
  * branch they're at (every branch they see, in "All branches"). Only asked at a branch with areas.
  */
-export function useWaitingRequests(): { requests: StockRequest[] } {
+export function useWaitingRequests(enabled = true): { requests: StockRequest[] } {
   const branch = useOptionalWorkingBranch()
   const here = branch && !branch.isAll ? branch.working : null
-  const withAreas = (here ? [here] : (branch?.branches ?? [])).some((candidate) => hasAreas(candidate))
+  const withAreas = enabled && (here ? [here] : (branch?.branches ?? [])).some((candidate) => hasAreas(candidate))
   const { data } = useApiQuery({
     queryKey: ['stock-requests', 'waiting', here?.id ?? 'all'],
     queryFn: () => requestsApi.waiting(here?.id),

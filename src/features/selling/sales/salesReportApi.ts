@@ -3,8 +3,8 @@ import { viewingAreaParams, viewingBranchId } from '@/features/branches/viewingB
 import type { SaleCancelReason, SaleDetail, SalesReport, SalesReportParams } from '@/features/selling/sales/types'
 
 /** At a branch, that branch's sales (V51); in "All branches" or a one-branch company, every branch's. */
-function query({ from, to, groupBy, filter, productId }: SalesReportParams) {
-  return { from, to, groupBy, productId, branchId: viewingBranchId(), ...viewingAreaParams(), ...(filter ? { [filter]: true } : {}) }
+function query({ from, to, groupBy, filter, productId, branchId }: SalesReportParams) {
+  return { from, to, groupBy, productId, branchId: branchId ?? viewingBranchId(), ...viewingAreaParams(), ...(filter ? { [filter]: true } : {}) }
 }
 
 /** The Sales report and the fixes a sale can take (`SELLING_PRICE_PLAN.md` §4.3a, §6.11). */

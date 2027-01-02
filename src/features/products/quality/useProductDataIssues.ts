@@ -6,13 +6,14 @@ import { isAppError } from '@/types/api'
  * Fetched on every mount, deliberately uncached: the list shrinks as the owner fixes things, and
  * coming back to the product list should show the new count rather than a stale one.
  */
-export function useProductDataIssues() {
+export function useProductDataIssues(enabled = true) {
   const [issues, setIssues] = useState<ProductDataIssue[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
+    if (!enabled) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -32,7 +33,7 @@ export function useProductDataIssues() {
     return () => {
       cancelled = true
     }
-  }, [reloadKey])
+  }, [reloadKey, enabled])
 
   const refetch = useCallback(() => setReloadKey((key) => key + 1), [])
 

@@ -39,7 +39,8 @@ function readHidden(companyId: string): boolean {
  *
  * Ticks come from the server (right on every phone, and the team loading the products ticks the
  * first one), except "on your phone", which only the phone knows. Owners only; staff never see it.
- * Gone once everything is done and the owner closes it, or whenever they hide it.
+ * Open until products are in and stock has moved, then folded to the next thing to do. Gone once everything is done,
+ * or whenever they hide it.
  */
 export function SetupChecklist() {
   const { user, client } = useAuth()
@@ -51,6 +52,7 @@ export function SetupChecklist() {
   const { status, refetch } = useOnboarding(isOwner && !hidden)
   const { canInstall } = useServiceWorkerState()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [opened, setOpened] = useState(false)
   const welcome = welcomeStorage.get()
   const navigate = useNavigate()
   const mainBranch = useOptionalWorkingBranch()?.branches[0] ?? null
@@ -82,6 +84,16 @@ export function SetupChecklist() {
       : displayUsername(mine.username)
     : null
 
+  const chargesPath = mainBranch ? `/app/company/branches/${mainBranch.id}?tab=selling` : '/app/company/branches'
+
+  function choose() {
+    // Saved before leaving, so the checklist read on the way back doesn't still ask; offline it goes anyway.
+    void onboardingApi
+      .featuresSeen()
+      .catch(() => undefined)
+      .finally(() => navigate('/app/settings'))
+  }
+
   function hide() {
     try {
       localStorage.setItem(HIDDEN_KEY + companyId, '1')
@@ -92,12 +104,71 @@ export function SetupChecklist() {
     setHiddenNow(true)
   }
 
+  // Goes away by itself once everything is done (owner, 2027-01-01).
+  if (allDone) return null
+
+  const canPutOnPhone = canInstall || isIos()
+  const next: { title: string; action?: ReactNode } = setupOpen
+    ? { title: 'Finish setting up', action: <NextLink to="/app/setup" label="Continue" /> }
+    : chooseFeatures
+      ? {
+          title: 'Choose what you use',
+          action: (
+            <button type="button" onClick={choose} className={buttonClassName('secondary', 'min-h-10 whitespace-nowrap')}>
+              Choose
+            </button>
+          ),
+        }
+      : setCharges
+        ? { title: 'Set your charges and taxes', action: <NextLink to={chargesPath} label="Set rates" /> }
+        : status.staff === 0 && (installed || !canPutOnPhone)
+          ? { title: 'Add your staff', action: <NextLink to="/app/users" label="Add staff" /> }
+          : {
+              title: 'Put Procurepaddy on your phone',
+              action: canInstall ? (
+                <button type="button" onClick={() => void promptInstall()} className={buttonClassName('secondary', 'min-h-10 whitespace-nowrap')}>
+                  Install
+                </button>
+              ) : undefined,
+            }
+
+  // Products in and stock moving: the shop runs, so the list folds to what comes next (owner, 2027-01-01).
+  if (status.products > 0 && status.stockChanges > 0 && !opened) {
+    return (
+      <section aria-labelledby="setup-title" className="rounded-lg border border-neutral-200 bg-white" data-setup-folded>
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <div>
+            <h2 id="setup-title" className="text-base font-semibold text-neutral-900">
+              Set up your company
+            </h2>
+            <div className="mt-1 flex items-center gap-2">
+              <ProgressBar done={done} of={steps.length} />
+              <p className="text-[13px] text-neutral-600 tabular-nums">
+                {done} of {steps.length} done
+              </p>
+            </div>
+          </div>
+          <button type="button" aria-expanded={false} onClick={() => setOpened(true)} className="min-h-10 text-sm font-medium text-primary-700 hover:underline">
+            See all
+          </button>
+        </div>
+        {!hasSetup && <StockUseQuestion />}
+        <div className="mx-5 flex items-center justify-between gap-3 border-t border-neutral-100 py-3">
+          <p className="text-sm text-neutral-800">
+            Next: {next.title.charAt(0).toLowerCase() + next.title.slice(1)}
+          </p>
+          {next.action}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <section aria-labelledby="setup-title" className="rounded-lg border border-neutral-200 bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-100 p-5">
         <div>
           <h2 id="setup-title" className="text-lg font-semibold text-neutral-900">
-            {allDone ? 'Your company is set up' : 'Set up your company'}
+            Set up your company
           </h2>
           <p className="mt-1 text-sm text-neutral-600">
             {companyId && (
@@ -119,8 +190,8 @@ export function SetupChecklist() {
             <p className="text-sm font-semibold text-neutral-900 tabular-nums">
               {done} of {steps.length} done
             </p>
-            <div className="mt-1 h-1.5 w-28 overflow-hidden rounded-full bg-neutral-100" aria-hidden="true">
-              <div className="h-full rounded-full bg-accent-600" style={{ width: `${(done / steps.length) * 100}%` }} />
+            <div className="mt-1">
+              <ProgressBar done={done} of={steps.length} />
             </div>
           </div>
         </div>
@@ -151,13 +222,7 @@ export function SetupChecklist() {
           >
             <button
               type="button"
-              onClick={() => {
-                // Saved before leaving, so the checklist read on the way back doesn't still ask; offline it goes anyway.
-                void onboardingApi
-                  .featuresSeen()
-                  .catch(() => undefined)
-                  .finally(() => navigate('/app/settings'))
-              }}
+              onClick={choose}
               className={buttonClassName('secondary', 'min-h-10')}
             >
               Choose
@@ -172,7 +237,7 @@ export function SetupChecklist() {
             detail="Add your VAT or service charge rate. Nothing is added to a sale until you do."
           >
             <Link
-              to={mainBranch ? `/app/company/branches/${mainBranch.id}?tab=selling` : '/app/company/branches'}
+              to={chargesPath}
               className={buttonClassName('secondary', 'min-h-10')}
             >
               Set rates
@@ -288,9 +353,16 @@ export function SetupChecklist() {
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           Stuck? WhatsApp us
         </a>
-        <button type="button" onClick={hide} className="font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
-          {allDone ? 'Close' : 'Hide this list'}
-        </button>
+        <span className="flex gap-4">
+          {opened && (
+            <button type="button" onClick={() => setOpened(false)} className="font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
+              Show less
+            </button>
+          )}
+          <button type="button" onClick={hide} className="font-medium text-neutral-600 hover:text-neutral-900 hover:underline">
+            Hide this list
+          </button>
+        </span>
       </div>
 
       <SendListSheet
@@ -302,6 +374,22 @@ export function SetupChecklist() {
         onSent={refetch}
       />
     </section>
+  )
+}
+
+function ProgressBar({ done, of }: { done: number; of: number }) {
+  return (
+    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-neutral-200" aria-hidden="true">
+      <div className="h-full rounded-full bg-accent-600" style={{ width: `${(done / of) * 100}%` }} />
+    </div>
+  )
+}
+
+function NextLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link to={to} className={buttonClassName('secondary', 'min-h-10 whitespace-nowrap')}>
+      {label}
+    </Link>
   )
 }
 

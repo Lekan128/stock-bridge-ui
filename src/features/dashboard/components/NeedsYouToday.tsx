@@ -1,7 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { CheckCircle2, ClipboardList, MessageSquarePlus, PackageX, Plus, TriangleAlert, Truck, Wrench } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Inbox, MessageSquarePlus, PackageX, Plus, RefreshCw, ShoppingCart, TriangleAlert, Truck, Wrench } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { buttonClassName } from '@/components/Button'
+import { defaultDateRange } from '@/components/analytics/dateRange'
+import { useToast } from '@/components/useToast'
+import { expensesApi } from '@/features/expenses/expensesApi'
+import { useExpenseReport } from '@/features/expenses/useExpenseReport'
+import { formatMoney } from '@/features/selling/money'
+import { useDrawersLeftOpen } from '@/features/selling/sale/cashDay'
+import { useWaitingSales } from '@/features/selling/sale/WaitingSalesLine'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { isAppError } from '@/types/api'
 import { Stamp } from '@/components/Stamp'
 import { useCatalogList, useCatalogState } from '@/features/catalog/useCatalog'
 import { describeDraft } from '@/features/drafts/describeDraft'
@@ -10,6 +19,7 @@ import { useDraftCount } from '@/features/drafts/useDraft'
 import { useExpectedDeliveries } from '@/features/expected/hooks/useExpectedDeliveries'
 import { useOutboxState } from '@/features/outbox/useOutbox'
 import { StockFigure } from '@/features/products/components/StockFigure'
+import { usePlace } from '@/features/branches/usePlace'
 import { useProducts } from '@/features/products/hooks/useProducts'
 import { useStockActions } from '@/features/products/hooks/useStockActions'
 import { useUnitOfMeasureOptions } from '@/features/products/hooks/useUnitOfMeasureOptions'
@@ -31,11 +41,22 @@ import { askedFor } from '@/features/requests/requestWords'
 import { useWaitingRequests } from '@/features/requests/useWaitingRequests'
 
 const SHOWN_PER_KIND = 4
+/** How many show before "See all": the rest of the dashboard stays in reach, on a phone most of all. */
+const SHOWN = 6
+const SHOWN_ON_A_PHONE = 4
 
 export interface NeedsYouTodayProps {
   canStockIn: boolean
   /** May record a delivery (MANAGE_INVENTORY): offered "Receive" on one that is due. */
   canReceive: boolean
+  /** VIEW_PRODUCTS: without it nothing about products, deliveries or transfers is asked for. */
+  seesProducts: boolean
+  /** Records sales here (STOCK_OUT at a company that sells): told of sales left unpaid on this phone. */
+  sells: boolean
+  /** VIEW_ANALYTICS at a company that sells: told of a till left open from before today. */
+  seesTills: boolean
+  /** RECORD_EXPENSES: asked for a monthly expense not added yet. */
+  recordsExpenses: boolean
 }
 
 /** Today's date as the API writes it, in the phone's own day. */
@@ -51,9 +72,16 @@ function todayIso(): string {
  * on this phone, products whose details need a fix. Everything except the deliveries and the data
  * issues is read from the phone, so the list still answers offline.
  */
-export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
-  const { options } = useUnitOfMeasureOptions()
-  const stockActions = useStockActions()
+export function NeedsYouToday({ canStockIn, canReceive, seesProducts, sells, seesTills, recordsExpenses }: NeedsYouTodayProps) {
+  const { showToast } = useToast()
+  const [allShown, setAllShown] = useState(false)
+  const isPhone = useMediaQuery('(max-width: 639px)')
+  const waitingSales = useWaitingSales(sells)
+  const leftOpen = useDrawersLeftOpen(seesTills)
+  const expenses = useExpenseReport(defaultDateRange(), recordsExpenses)
+  const [adding, setAdding] = useState<string | null>(null)
+  const { options } = useUnitOfMeasureOptions(seesProducts)
+  const stockActions = useStockActions({ enabled: seesProducts })
   const [syncOpen, setSyncOpen] = useState(false)
 
   // Refused by the server once they arrived (A4) — the only things here nobody else can fix.
@@ -61,15 +89,15 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
   const refused = ops.filter((op) => op.status === 'needs_attention').length
 
   // Deliveries promised for today or earlier and still owed.
-  const expected = useExpectedDeliveries('OPEN', 0, 50, { enabled: canReceive })
+  const expected = useExpectedDeliveries('OPEN', 0, 50, { enabled: canReceive && seesProducts })
   const today = todayIso()
   const due = (expected.data?.content ?? []).filter((d) => d.receivable && d.expectedDate != null && d.expectedDate <= today)
 
   // Out of stock and low, lowest first — from the device catalogue when it is there.
   const catalog = useCatalogState()
   const onDevice = catalog.phase === 'ready'
-  const out = useWorstStock('OUT', onDevice)
-  const low = useWorstStock('LOW', onDevice)
+  const out = useWorstStock('OUT', onDevice, seesProducts)
+  const low = useWorstStock('LOW', onDevice, seesProducts)
 
   const [drafts, setDrafts] = useState<StoredDraft[]>([])
   const draftCount = useDraftCount()
@@ -83,7 +111,7 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
     }
   }, [draftCount])
 
-  const dataIssues = useDataIssuesNotice()
+  const dataIssues = useDataIssuesNotice(seesProducts)
 
   // Multiple branches (MULTI_BRANCH_UX_PLAN.md §5.5, §5.7): what is on the way here, and stock that
   // went missing on the way and nobody has checked - at both ends, until somebody does.
@@ -94,7 +122,7 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
     [PERMISSIONS.STOCK_IN, PERMISSIONS.STOCK_OUT, PERMISSIONS.SEND_STOCK, PERMISSIONS.MANAGE_INVENTORY].some((code) =>
       user.permissions.includes(code),
     )
-  const multi = (branch?.isMultiBranch ?? false) && seesTransfers
+  const multi = (branch?.isMultiBranch ?? false) && seesTransfers && seesProducts
   const here = branch?.isAll ? undefined : branch?.working?.id
   const openTransfers = useTransfers({ branchId: here, openOnly: true }, multi)
   const recentTransfers = useTransfers({ branchId: here }, multi)
@@ -102,10 +130,10 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
   const unchecked = (recentTransfers.data?.content ?? []).filter((t) => t.missing > 0)
 
   // Areas that confirm (STOCK_AREAS_PART_4.md): moves waiting for an area this person works in.
-  const waitingMoves = useWaitingMoves().moves
+  const waitingMoves = useWaitingMoves(seesProducts).moves
   const [openMove, setOpenMove] = useState<AreaMove | null>(null)
   // Asked for (Part 5): requests to move, for the people of the area asked. Move opens filled.
-  const waitingRequests = useWaitingRequests().requests
+  const waitingRequests = useWaitingRequests(seesProducts).requests
   const moveSheet = useMoveSheet()
 
   const rows: ReactNode[] = []
@@ -121,6 +149,39 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
           <button type="button" onClick={() => setSyncOpen(true)} className={buttonClassName('secondary', 'whitespace-nowrap')}>
             Review
           </button>
+        }
+      />,
+    )
+  }
+  if (waitingSales > 0) {
+    rows.push(
+      <NeedRow
+        key="waiting-sales"
+        icon={<ShoppingCart className="h-5 w-5 text-neutral-500" aria-hidden="true" />}
+        title={`${waitingSales} ${waitingSales === 1 ? 'sale' : 'sales'} waiting for payment`}
+        detail="Started on this phone"
+        action={
+          <Link to="/app/sell" className={buttonClassName('secondary', 'whitespace-nowrap')}>
+            Open
+          </Link>
+        }
+      />,
+    )
+  }
+  for (const drawer of leftOpen) {
+    rows.push(
+      <NeedRow
+        key={`drawer-${drawer.id}`}
+        icon={<Inbox className="h-5 w-5 text-warning-700" aria-hidden="true" />}
+        title={`${drawer.areaName ?? 'A till'} wasn't closed`}
+        detail={`Open since ${new Date(drawer.openedAt).toLocaleDateString(undefined, { weekday: 'short' })}${drawer.openedByName ? ` · ${drawer.openedByName}` : ''}`}
+        action={
+          // Closing a till is for whoever may sell; someone who only sees the figures is told, without a dead end.
+          sells ? (
+            <Link to="/app/sell/close" className={buttonClassName('secondary', 'whitespace-nowrap')}>
+              Close it
+            </Link>
+          ) : null
         }
       />,
     )
@@ -210,6 +271,37 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
       />,
     )
   }
+  for (const expense of recordsExpenses ? (expenses.data?.due ?? []) : []) {
+    rows.push(
+      <NeedRow
+        key={`expense-${expense.id}`}
+        icon={<RefreshCw className="h-5 w-5 text-neutral-500" aria-hidden="true" />}
+        title={`${expense.note ?? expense.label}, ${formatMoney(expense.amount)}`}
+        detail="You add this every month"
+        action={
+          <button
+            type="button"
+            disabled={adding != null}
+            aria-label={`Add ${expense.note ?? expense.label} for this month`}
+            onClick={() => {
+              setAdding(expense.id)
+              expensesApi
+                .addAgain(expense.id)
+                .then(() => {
+                  showToast(`${expense.note ?? expense.label} added for this month.`, 'success')
+                  expenses.refetch()
+                })
+                .catch((err: unknown) => showToast(isAppError(err) ? err.message : "Couldn't add it. Try again.", 'error'))
+                .finally(() => setAdding(null))
+            }}
+            className={buttonClassName('secondary', 'whitespace-nowrap')}
+          >
+            Add
+          </button>
+        }
+      />,
+    )
+  }
   for (const [kind, products] of [
     ['OUT', out.products],
     ['LOW', low.products],
@@ -277,26 +369,42 @@ export function NeedsYouToday({ canStockIn, canReceive }: NeedsYouTodayProps) {
     )
   }
 
+  // Someone who sees no products only has this section when something is waiting for them.
+  if (!seesProducts && rows.length === 0) return <SyncCentre open={syncOpen} onClose={() => setSyncOpen(false)} />
+  const most = isPhone ? SHOWN_ON_A_PHONE : SHOWN
+  const shown = allShown ? rows : rows.slice(0, most)
   const moreLow = low.total > low.products.length || out.total > out.products.length
   return (
-    <section aria-labelledby="needs-you-heading" className="flex flex-col gap-3">
+    <section aria-labelledby="needs-you-heading" className="rounded-lg border border-neutral-200 bg-white p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="needs-you-heading" className="text-base font-semibold text-neutral-900">
           Needs you today
         </h2>
-        {moreLow && (
-          <Link to="/app/products?stockStatus=LOW" className="text-sm font-medium text-primary-700 hover:underline">
-            All {low.total} low · {out.total} out
-          </Link>
+        {rows.length > most && (
+          <button
+            type="button"
+            aria-expanded={allShown}
+            onClick={() => setAllShown((was) => !was)}
+            className="-my-2 inline-flex min-h-9 items-center rounded-sm text-sm font-medium text-primary-700 hover:underline focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:outline-none"
+          >
+            {allShown ? 'Show fewer' : `See all ${rows.length}`}
+          </button>
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-5 py-4 text-sm text-neutral-700">
+        <p className="mt-3 flex items-center gap-2 text-sm text-neutral-700">
           <CheckCircle2 className="h-5 w-5 text-accent-600" aria-hidden="true" />
           Nothing needs you right now.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">{rows}</ul>
+        <ul className="mt-3 flex flex-col divide-y divide-neutral-100 border-t border-neutral-100">{shown}</ul>
+      )}
+      {moreLow && (
+        <p className="border-t border-neutral-100 pt-3">
+          <Link to="/app/products?stockStatus=LOW" className="text-sm font-medium text-primary-700 hover:underline">
+            All {low.total} low · {out.total} out
+          </Link>
+        </p>
       )}
       {stockActions.sheet}
       {openMove && <MoveSheet key={openMove.id} move={openMove} onClose={() => setOpenMove(null)} />}
@@ -322,7 +430,7 @@ function NeedRow({
   action: ReactNode
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-need>
+    <li className="flex items-center gap-3 py-2.5" data-need>
       <span className="shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-neutral-900">
@@ -338,19 +446,22 @@ function NeedRow({
 }
 
 /** The few products in one stock state with the least on hand, and how many there are in all. */
-function useWorstStock(status: 'OUT' | 'LOW', onDevice: boolean): { products: Product[]; total: number } {
+function useWorstStock(status: 'OUT' | 'LOW', onDevice: boolean, enabled: boolean): { products: Product[]; total: number } {
   const list = useCatalogList(
     { search: '', status: 'active', categoryId: '', stockStatus: status, sort: { field: 'quantityOnHand', direction: 'asc' } },
-    onDevice,
+    enabled && onDevice,
   )
+  const place = usePlace()
   const server = useProducts(
     { active: true, stockStatus: status, page: 0, size: SHOWN_PER_KIND, sort: 'quantityOnHand,asc' },
-    { enabled: !onDevice },
+    // Not before the branch is known: the answer would be every branch's.
+    { enabled: enabled && !onDevice && place.ready },
   )
   const { loadRange } = list
   useEffect(() => {
-    if (onDevice) loadRange(0, SHOWN_PER_KIND - 1)
-  }, [onDevice, loadRange])
+    if (enabled && onDevice) loadRange(0, SHOWN_PER_KIND - 1)
+  }, [enabled, onDevice, loadRange])
+  if (!enabled) return { products: [], total: 0 }
   if (!onDevice) return { products: server.data?.content ?? [], total: server.data?.totalElements ?? 0 }
   const products: Product[] = []
   for (let i = 0; i < Math.min(SHOWN_PER_KIND, list.total); i++) {

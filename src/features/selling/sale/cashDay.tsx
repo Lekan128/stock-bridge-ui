@@ -1,3 +1,4 @@
+import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
 import { useState } from 'react'
 import { MoneyInput } from '@/features/selling/MoneyInput'
 import { Link } from 'react-router-dom'
@@ -177,35 +178,26 @@ export function DrawerLine({ till, placeName }: { till: TillState; placeName?: s
 }
 
 /**
- * The dashboard's one line for a drawer left open from before today (Step 13): no reminders - the owner sees it the
- * next morning, once it's there, and it goes when the drawer is closed.
+ * Drawers left open from before today (Step 13), for the dashboard's Needs you today: no reminders - whoever sees sales
+ * sees it the next morning, once it's there, and it goes when the drawer is closed. VIEW_ANALYTICS, as the API.
  */
-export function DrawersLeftOpen({ branchIds }: { branchIds: string[] }) {
+export function useDrawersLeftOpen(enabled: boolean): Drawer[] {
   const { countsCash } = useSellingPolicy()
+  const branch = useOptionalWorkingBranch()
+  const branchIds = !branch
+    ? []
+    : branch.isAll
+      ? branch.branches.filter((one) => one.active).map((one) => one.id)
+      : branch.working
+        ? [branch.working.id]
+        : branch.branches.slice(0, 1).map((one) => one.id)
   const left = useApiQuery<Drawer[]>({
     queryKey: ['cash-left-open', ...branchIds],
     queryFn: () => cashDayApi.leftOpen(branchIds),
     fallbackError: "Couldn't load the drawers.",
-    enabled: countsCash && branchIds.length > 0,
+    enabled: enabled && countsCash && branchIds.length > 0,
   })
-  const drawers = left.data ?? []
-  if (drawers.length === 0) return null
-  const names = drawers.map((drawer) => drawer.areaName ?? 'A drawer')
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-sm" data-drawers-left-open>
-      <span className="min-w-0">
-        <span className="block font-semibold text-warning-800">
-          {names.length === 1 ? `${names[0]} wasn't closed` : `${names.length} drawers weren't closed`}
-        </span>
-        <span className="block text-neutral-600">
-          {drawers.map((drawer) => `${drawer.areaName ?? 'Drawer'} · open since ${new Date(drawer.openedAt).toLocaleDateString(undefined, { weekday: 'short' })}${drawer.openedByName ? ` · ${drawer.openedByName}` : ''}`).join(' · ')}
-        </span>
-      </span>
-      <Link to="/app/sell/close" className="shrink-0 font-semibold text-primary-700 hover:underline">
-        Close it
-      </Link>
-    </div>
-  )
+  return enabled && countsCash ? (left.data ?? []) : []
 }
 
 /**

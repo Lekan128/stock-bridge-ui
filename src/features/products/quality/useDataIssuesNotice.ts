@@ -28,8 +28,8 @@ export interface DataIssuesNotice {
 }
 
 /** The data-issues notice's facts, fetched once for both the "need a look" line and the banner. */
-export function useDataIssuesNotice(): DataIssuesNotice {
-  const { issues, loading, error } = useProductDataIssues()
+export function useDataIssuesNotice(enabled = true): DataIssuesNotice {
+  const { issues, loading, error } = useProductDataIssues(enabled)
   const [dismissed, setDismissed] = useState(readDismissed)
   return {
     issues: loading || error || dismissed ? [] : issues,

@@ -1,19 +1,27 @@
-import { DrawersLeftOpen } from '@/features/selling/sale/cashDay'
-import { useRecordsHere } from '@/features/branches/useRecordsHere'
-import { Lock } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Plus, ShoppingCart } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useAuth } from '@/auth/useAuth'
-import { DashboardAnalytics } from '@/features/dashboard/components/DashboardAnalytics'
-import { useCatalogList, useCatalogState } from '@/features/catalog/useCatalog'
-import { NeedsYouToday } from '@/features/dashboard/components/NeedsYouToday'
+import { buttonClassName } from '@/components/Button'
+import { defaultDateRange, todayRange, type DateRange } from '@/components/analytics/dateRange'
 import { BranchTable } from '@/features/branches/BranchTable'
+import { useRecordsHere } from '@/features/branches/useRecordsHere'
 import { useOptionalWorkingBranch } from '@/features/branches/useWorkingBranch'
-import { StockHealth } from '@/features/dashboard/components/StockHealth'
-import { SalesTodayFigure } from '@/features/selling/sales/SalesTodayFigure'
-import { WaitingSalesLine } from '@/features/selling/sale/WaitingSalesLine'
-import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
+import { useCatalogList, useCatalogState } from '@/features/catalog/useCatalog'
+import { DashboardAnalytics } from '@/features/dashboard/components/DashboardAnalytics'
+import { NeedsYouToday } from '@/features/dashboard/components/NeedsYouToday'
+import { ProfitCard } from '@/features/dashboard/components/ProfitCard'
+import { SalesCard } from '@/features/dashboard/components/SalesCard'
+import { StockCard } from '@/features/dashboard/components/StockCard'
+import { MostUsedCard, SpentCard, StockInOutCard, useStockUse } from '@/features/dashboard/components/StockUseCards'
+import { TopSellersCard } from '@/features/dashboard/components/TopSellersCard'
+import { useExpenseReport } from '@/features/expenses/useExpenseReport'
 import { SetupChecklist } from '@/features/onboarding/SetupChecklist'
+import { useSalesPace } from '@/features/selling/sales/useSalesPace'
+import { useSellingPolicy } from '@/features/selling/useSellingPolicy'
 import { VendorDashboardPage } from '@/features/vendor/pages/VendorDashboardPage'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 /**
  * `/app` — the workspace home, which is a different screen depending on what kind of account
@@ -37,95 +45,165 @@ import { VendorDashboardPage } from '@/features/vendor/pages/VendorDashboardPage
  * the current account gets.
  */
 export function DashboardPage() {
-  const { user, isVendor } = useAuth()
-  const permissions = user?.type === 'tenant' ? user.permissions : []
-  const canViewAnalytics = permissions.includes(PERMISSIONS.VIEW_ANALYTICS)
-  const canViewProducts = permissions.includes(PERMISSIONS.VIEW_PRODUCTS)
-
-  if (isVendor) {
-    return <VendorDashboardPage />
-  }
-
-  return <BuyerToday canViewAnalytics={canViewAnalytics} canViewProducts={canViewProducts} permissions={permissions} />
+  const { isVendor } = useAuth()
+  return isVendor ? <VendorDashboardPage /> : <CompanyDashboard />
 }
 
 /**
- * The buying company's home, as "today" rather than a grid of stat cards (C5): how the stock
- * stands, what needs someone's hands, then how stock has moved. Health and the to-do list read the
- * device copy, so they answer offline; the charts say when their figures were true.
+ * The company's home (owner, 2027-01-01): how the business is doing, what needs someone's hands, how the stock stands.
+ * A company that records sales leads with them and its profit; one that doesn't, with what came in and was used.
+ *
+ * Every card is for the people who may see what is on it, and asks the server for nothing otherwise:
+ * - money - sales, profit, spending, what stock cost, the branch table: VIEW_ANALYTICS;
+ * - how the stock stands: VIEW_PRODUCTS, as counts with no money;
+ * - Needs you today: each line by its own permission.
+ * A card's link to another page only shows to someone that page opens for. The server refuses the rest on its own.
  */
-function BuyerToday({
-  canViewAnalytics,
-  canViewProducts,
-  permissions,
-}: {
-  canViewAnalytics: boolean
-  canViewProducts: boolean
-  permissions: string[]
-}) {
-  const { recordsSales } = useSellingPolicy()
+function CompanyDashboard() {
+  const { user } = useAuth()
+  const has = (code: string) => user?.type === 'tenant' && user.permissions.includes(code)
+  const seesMoney = has(PERMISSIONS.VIEW_ANALYTICS)
+  const seesProducts = has(PERMISSIONS.VIEW_PRODUCTS)
+  const seesMovements = has(PERMISSIONS.MANAGE_INVENTORY)
+  const recordsExpenses = has(PERMISSIONS.RECORD_EXPENSES)
+  const { recordsSales, loaded } = useSellingPolicy()
+  const branch = useOptionalWorkingBranch()
+  const recordsHere = useRecordsHere()
+  const everyBranch = (branch?.isMultiBranch ?? false) && (branch?.isAll ?? false)
+  const sells = recordsSales && has(PERMISSIONS.STOCK_OUT)
+  const isWide = useMediaQuery('(min-width: 1280px)')
+
+  // The leading card's dates. Today, this week and this month are its own; any other dates picked there are every money
+  // card's, each saying so (owner, 2027-01-02). What needs someone and how the stock stands are always now.
+  const [salesDates, setSalesDates] = useState<DateRange>(todayRange)
+  const [stockDates, setStockDates] = useState<DateRange>(defaultDateRange)
+  const picked = ['today', 'thisWeek', 'thisMonth'].includes(salesDates.preset) ? null : salesDates
+  const moneyDates = recordsSales ? (picked ?? defaultDateRange()) : stockDates
+  const pace = useSalesPace(salesDates, seesMoney && loaded && recordsSales)
+  const use = useStockUse(stockDates, seesMoney && loaded && !recordsSales)
+  const expenses = useExpenseReport(moneyDates, seesMoney && loaded)
+
   const catalog = useCatalogState()
   const onDevice = catalog.phase === 'ready'
   const list = useCatalogList(
     { search: '', status: 'active', categoryId: '', stockStatus: 'all', sort: { field: 'name', direction: 'asc' } },
-    canViewProducts && onDevice,
+    seesProducts && onDevice,
   )
   const counts = onDevice && list.ready ? list.counts : null
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
-  const branch = useOptionalWorkingBranch()
-  const recordsHere = useRecordsHere()
-  const ownersView = canViewAnalytics && (branch?.isMultiBranch ?? false) && (branch?.isAll ?? false)
 
-  const branchHere = useOptionalWorkingBranch()
-  const branchIdsForDrawers = branchHere
-    ? branchHere.isAll
-      ? branchHere.branches.filter((branch) => branch.active).map((branch) => branch.id)
-      : branchHere.working
-        ? [branchHere.working.id]
-        : branchHere.branches.slice(0, 1).map((branch) => branch.id)
-    : []
+  const main = !seesMoney || !loaded ? null : recordsSales ? <SalesCard range={salesDates} onRange={setSalesDates} pace={pace} /> : <StockInOutCard use={use} seesMovements={seesMovements} range={stockDates} onRange={setStockDates} />
+  const money = !seesMoney || !loaded ? null : recordsSales ? <ProfitCard report={expenses.data} error={expenses.error} range={moneyDates} /> : <SpentCard use={use} report={expenses.data} range={moneyDates} />
+  const top = !seesMoney || !loaded ? null : recordsSales ? <TopSellersCard picked={picked} /> : <MostUsedCard use={use} seesMovements={seesMovements} range={stockDates} />
+  const needs = (
+    <NeedsYouToday
+      canStockIn={recordsHere && has(PERMISSIONS.STOCK_IN)}
+      canReceive={recordsHere && seesMovements}
+      seesProducts={seesProducts}
+      sells={sells}
+      seesTills={seesMoney && recordsSales}
+      recordsExpenses={recordsExpenses}
+    />
+  )
+  const stock = seesProducts ? <StockCard counts={counts} seesMoney={seesMoney} seesMovements={seesMovements} /> : null
+
+  // When the leading figures were true, and that they are the saved copy when there is no network.
+  const leading = recordsSales ? pace : use
+  const asOf =
+    main && leading.updatedAt != null
+      ? `${leading.showingSaved ? 'Offline · ' : ''}as of ${new Date(leading.updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+      : null
+  const button = !loaded || everyBranch || !recordsHere ? null : recordsSales ? (
+    sells && (
+      <Link to="/app/sell" className={buttonClassName('action', 'min-h-11')}>
+        <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+        Record a sale
+      </Link>
+    )
+  ) : (
+    has(PERMISSIONS.STOCK_IN) && (
+      <Link to="/app/quick?mode=in" className={buttonClassName('action', 'min-h-11')}>
+        <Plus className="h-4 w-4" aria-hidden="true" />
+        Stock in
+      </Link>
+    )
+  )
+
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Dashboard</h1>
-        <p className="text-sm text-neutral-500">{today}</p>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-neutral-900 lg:text-2xl">Dashboard</h1>
+          <p className="text-sm text-neutral-500">
+            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+            {asOf && <span data-as-of> · {asOf}</span>}
+          </p>
+        </div>
+        {button}
       </div>
 
       <SetupChecklist />
-      {/* Step 13: a drawer left open from before today, once, for whoever sees sales. */}
-      {canViewAnalytics && recordsSales && branchIdsForDrawers.length > 0 && <DrawersLeftOpen branchIds={branchIdsForDrawers} />}
 
-      {/* Baskets left open on this phone (selling till Step 1 fixes). */}
-      {recordsSales && permissions.includes('STOCK_OUT') && <WaitingSalesLine />}
-
-      {/* "All branches" (MULTI_BRANCH_UX_PLAN.md §5.8): the branch table replaces today's figures - one
-          row per branch, then the company. Pick a branch and this is the single-branch dashboard again. */}
-      {ownersView ? (
-        <BranchTable />
-      ) : (
+      {everyBranch && seesMoney ? (
         <>
-          {/* The one primary figure, for a company that sells (§6.10) - above stock health. */}
-          {canViewAnalytics && recordsSales && <SalesTodayFigure />}
-
-          {canViewProducts && <StockHealth counts={counts} />}
+          <Columns wide={isWide} left={main} right={needs} />
+          <BranchTable />
+          <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {money}
+            {top}
+            {stock}
+          </div>
         </>
-      )}
-
-      {canViewProducts && (
-        <NeedsYouToday
-          canStockIn={recordsHere && permissions.includes(PERMISSIONS.STOCK_IN)}
-          canReceive={recordsHere && permissions.includes(PERMISSIONS.MANAGE_INVENTORY)}
+      ) : !isWide ? (
+        <>
+          {main}
+          {needs}
+          {(money || top) && (
+            <div className="grid items-start gap-5 md:grid-cols-2">
+              {money}
+              {top}
+            </div>
+          )}
+          {stock}
+        </>
+      ) : main ? (
+        <Columns
+          wide
+          left={
+            <>
+              {main}
+              <div className="grid items-start gap-5 lg:grid-cols-2">
+                {money}
+                {top}
+              </div>
+            </>
+          }
+          right={
+            <>
+              {needs}
+              {stock}
+            </>
+          }
         />
+      ) : (
+        <Columns wide left={needs} right={stock} />
       )}
 
-      {canViewAnalytics ? (
-        <DashboardAnalytics />
-      ) : (
-        <p className="flex items-center gap-2 text-sm text-neutral-500">
-          <Lock className="h-4 w-4" aria-hidden="true" />
-          Movement charts need the analytics permission — ask an administrator if you need them.
-        </p>
+      {/* The stock charts live on Stock movements now. Someone who sees the figures but can't open that page (the
+          Finance Officer) keeps them here. */}
+      {seesMoney && !seesMovements && <DashboardAnalytics />}
+
+      {!seesMoney && !seesProducts && !recordsExpenses && !sells && (
+        <p className="text-sm text-neutral-600">What you can do is in the menu.</p>
       )}
+    </div>
+  )
+}
+
+function Columns({ wide, left, right }: { wide: boolean; left: ReactNode; right: ReactNode }) {
+  return (
+    <div className={wide ? 'grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-5' : 'flex flex-col gap-5'}>
+      <div className="flex min-w-0 flex-col gap-5">{left}</div>
+      <div className="flex min-w-0 flex-col gap-5">{right}</div>
     </div>
   )
 }

@@ -24,7 +24,10 @@ export function formatNumber(value: number): string {
   return numberFormatter.format(value)
 }
 
+/** "Jan 1, 2027" for one day, "Dec 1 – 31, 2026" within a month: short enough for a phone's heading. */
 export function formatDateRange(from: Date, to: Date): string {
+  if (from.toDateString() === to.toDateString()) return rangeFormatter.format(from)
+  if (from.getFullYear() === to.getFullYear()) return rangeFormatter.formatRange(from, to)
   return `${rangeFormatter.format(from)} – ${rangeFormatter.format(to)}`
 }
 

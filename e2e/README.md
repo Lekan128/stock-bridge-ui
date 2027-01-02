@@ -79,7 +79,8 @@ Screenshots — the ones suites take on purpose, and one per page whenever a che
 | `expenses` | Expenses and the profit after them (monthly, a year's rent, Other's note, stock sent to Stock in, change, remove, phone width); receipts printed on 58 mm, 80 mm and A4 and read back as PDFs; the device's own size; the setting; Search. |
 | `branch-figures` | Sales, Expenses, Stock movements, the dashboard and Inventory show the chosen branch's figures: refreshed, on a device with nothing saved, and after switching branch. |
 | `sales-report` | The Sales page against a hand-worked day: today's list, the one gaps sentence, a by-product footer equal to its rows, a leak filter, Fix these → Add price, Cancel sale (struck through, with who), export; the same figures on the dashboard's Sales today, the Movements split and the product page; no Sales nav when selling is off; axe throughout. |
-| `dashboard` | Stock health, Needs you today, the chart, offline. |
+| `dashboard` | Stock, Needs you today, a company that records no sales, offline. |
+| `dashboard-access` | Who sees what on the dashboard, Sales, Expenses and Stock movements: owner, finance, storekeeper, cashier, expenses only, no permission; no request the API refuses; "See the breakdown" on a phone. |
 | `areas` | Areas inside a branch (STOCK_AREAS_PART_1.md): adding Store/Kitchen/Bar/Housekeeping, the "Store 10 · Kitchen 3" line, sheets asking which area, a stock-out judged against its area, closing, and nothing changing for a company without areas. |
 | `surfaces` | Every form that moved into a Sheet (SURFACES_AUDIT.md) opens as a side panel on a laptop and a bottom sheet on a phone, footer on screen, focus inside, Escape closes it; a screenshot of each. Uses the local super admin (`admin` / `changeme`) and the seeded ProcurePal tenant. |
 | `chaos` | Zero lost writes with the tab killed; a lost reply recorded once; two phones counting and selling; a permission removed while offline. |
