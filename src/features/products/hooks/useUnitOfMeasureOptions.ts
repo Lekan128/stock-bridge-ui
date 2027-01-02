@@ -24,12 +24,13 @@ const NO_OPTIONS: UnitOfMeasureOption[] = []
  * three call sites (`ProductFormPage`, `ProductTable`, `ProductDetailPage`) that would otherwise
  * each re-write the same `.filter(...)`.
  */
-export function useUnitOfMeasureOptions() {
+export function useUnitOfMeasureOptions(enabled = true) {
   const result = useApiQuery<UnitOfMeasureOption[]>({
     queryKey: queryKeys.unitsOfMeasure,
     queryFn: () => productsApi.unitsOfMeasure(),
     fallbackError: 'Could not load units of measure.',
     staleTime: DAY_MS,
+    enabled,
   })
   const options = result.data ?? NO_OPTIONS
   const { loading, error } = result

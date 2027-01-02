@@ -107,8 +107,8 @@ function NewBillBar({
   const [name, setName] = useState('')
   const typed = name.trim().replace(/\s+/g, ' ')
   const key = nameKey(typed)
-  const taken = key ? named.find((bill) => nameKey(bill.label) === key) : undefined
-  const like = taken ? [taken] : key ? named.filter((bill) => nameKey(bill.label).includes(key)).slice(0, 3) : []
+  const taken = key ? named.find((bill) => bill.status === 'OPEN' && nameKey(bill.label) === key) : undefined
+  const like = taken ? [taken] : key ? named.filter((bill) => bill.status === 'OPEN' && nameKey(bill.label).includes(key)).slice(0, 3) : []
 
   function cancel() {
     setName('')
@@ -239,8 +239,10 @@ export function BillRows({ bills, label, typed }: { bills: BillSummary[]; label:
                 </span>
               </span>
               <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                <span className={`text-[15px] font-semibold whitespace-nowrap ${look.money}`}>{billMoney(bill)}</span>
-                <BillMark bill={bill} />
+                <span className={`text-[15px] font-semibold whitespace-nowrap ${look.money}`}>
+                  {look.paid && look.ready.length === 0 ? 'Paid · not served yet' : billMoney(bill)}
+                </span>
+                {!(look.paid && look.ready.length === 0) && <BillMark bill={bill} />}
               </span>
             </button>
           </li>

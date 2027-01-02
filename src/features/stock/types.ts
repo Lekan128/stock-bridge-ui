@@ -38,9 +38,9 @@ export interface StockMovementReportParams {
  * contradicting the table.
  */
 export interface StockMovementSummary {
-  /** Money on priced IN movements. Always a number — zero when nothing qualifies. */
-  inValue: number
-  outValue: number
+  /** Money on priced IN movements: zero when nothing qualifies. Every amount here is absent for someone without VIEW_ANALYTICS. */
+  inValue?: number
+  outValue?: number
   /** Units received, priced or not, each in its own product's stock unit. */
   inQuantity: number
   outQuantity: number
@@ -67,7 +67,7 @@ export interface StockMovementSummary {
   /** Sale lines in range still without a price; absent with `salesAmount`. */
   unpricedSaleCount?: number
   /** Every other stock-out - used, spoilt, sent away - at what the stock cost. */
-  otherOutCost: number
+  otherOutCost?: number
   otherOutCount: number
   /**
    * Stock moved here from another branch, and from here to another (V53): never part of units in or

@@ -89,8 +89,15 @@ export interface Bill {
   sends?: SendStatus[]
 }
 
+/** The areas' parts of what was sent that haven't reached the table, leaving out what was taken off. */
+export function unserved(bill: Bill | undefined): SendStatus[] {
+  const live = new Set((bill?.lines ?? []).filter((line) => !line.takenOff).map((line) => line.movementId))
+  return (bill?.sends ?? []).filter((send) => !send.servedAt && send.movementIds.some((id) => live.has(id)))
+}
+
 export const billsApi = {
-  open: (branchId: string) => api.get<BillSummary[]>('/api/bills', { params: { branchId } }).then((r) => r.data),
+  /** The open ones, and those paid with something still to serve (status PAID). */
+  open: (branchId: string) => api.get<BillSummary[]>('/api/bills', { params: { branchId, toServe: true } }).then((r) => r.data),
   get: (id: string) => api.get<Bill>(`/api/bills/${id}`).then((r) => r.data),
   start: (branchId: string, target: { tableId?: string; name?: string }) =>
     api.post<BillSummary>('/api/bills', { branchId, ...target }).then((r) => r.data),
@@ -128,6 +135,16 @@ export function openFor(since: string, now = Date.now()): string {
   if (minutes < 1) return 'just now'
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)
+  if (hours >= 48) return `${Math.floor(hours / 24)} days`
   const rest = minutes % 60
   return rest === 0 ? `${hours} h` : `${hours} h ${rest}`
+}
+
+/** "7:41 PM" today, "8 Dec, 10:11 AM" before that: what was sent days ago says so. */
+export function sentClock(iso: string | undefined): string {
+  if (!iso) return ''
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  if (at.toDateString() === new Date().toDateString()) return time
+  return `${at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`
 }

@@ -12,11 +12,11 @@ const EVERY_MINUTE = 60_000
  * work in, at the branch they're at (every branch they see, in "All branches"). Only asked where some area
  * confirms. A confirmation still on this phone counts as done, so the move doesn't ask twice offline.
  */
-export function useWaitingMoves(): { moves: AreaMove[]; loading: boolean } {
+export function useWaitingMoves(enabled = true): { moves: AreaMove[]; loading: boolean } {
   const branch = useOptionalWorkingBranch()
   const here = branch && !branch.isAll ? branch.working : null
   const branches = here ? [here] : (branch?.branches ?? [])
-  const someConfirm = branches.some((candidate) => candidate.areas?.some((area) => area.active && area.confirms))
+  const someConfirm = enabled && branches.some((candidate) => candidate.areas?.some((area) => area.active && area.confirms))
   const { ops } = useOutboxState()
   const { data, loading } = useApiQuery({
     queryKey: ['area-moves', 'waiting', here?.id ?? 'all'],

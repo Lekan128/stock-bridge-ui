@@ -5,14 +5,14 @@ import { BASKETS_DRAFT_KEY, type Basket } from '@/features/selling/sale/useSaleB
 
 /**
  * "2 sales waiting for payment · Open" (selling till Step 1 fixes): baskets left on this phone - a customer
- * still finding their money when the cashier went somewhere else. Shown on Inventory and the Dashboard, so
+ * still finding their money when the cashier went somewhere else. Shown on Inventory and in the Dashboard's Needs you today, so
  * a sale started by mistake-then-left is never forgotten.
  */
-export function WaitingSalesLine() {
+export function useWaitingSales(enabled = true): number {
   const ready = useSyncExternalStore(subscribeDrafts, draftsReady, draftsReady)
   const [count, setCount] = useState(0)
   useEffect(() => {
-    if (!ready) return
+    if (!ready || !enabled) return
     let cancelled = false
     const look = () =>
       void loadDraft<{ baskets?: Basket[] }>(BASKETS_DRAFT_KEY).then((draft) => {
@@ -24,7 +24,12 @@ export function WaitingSalesLine() {
       cancelled = true
       stop()
     }
-  }, [ready])
+  }, [ready, enabled])
+  return enabled ? count : 0
+}
+
+export function WaitingSalesLine() {
+  const count = useWaitingSales()
   if (count === 0) return null
   return (
     <p className="flex items-center justify-between gap-3 rounded-lg border border-warning-200 bg-warning-50 px-4 py-2.5 text-sm font-medium text-warning-900">

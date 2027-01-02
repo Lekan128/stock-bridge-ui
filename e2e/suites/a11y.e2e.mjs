@@ -118,7 +118,7 @@ function assertClean(violations, label) {
 const SCREENS = [
   { name: 'Inventory', path: '/app/products', ready: (p) => p.getByRole('link', { name: 'Rice (a11y)' }).first().waitFor() },
   { name: 'Product', path: `/app/products/${rice.id}`, ready: (p) => p.getByRole('heading', { name: 'Rice (a11y)', level: 1 }).waitFor() },
-  { name: 'Dashboard', path: '/app', ready: (p) => p.getByRole('heading', { name: /Stock health/ }).waitFor() },
+  { name: 'Dashboard', path: '/app', ready: (p) => p.getByRole('heading', { name: 'Stock', exact: true }).waitFor() },
   { name: 'Quick mode', path: '/app/quick', ready: (p) => p.getByRole('heading', { name: 'Quick mode' }).waitFor() },
   { name: 'Record a delivery', path: '/app/products/receive', ready: (p) => p.getByRole('heading', { level: 1, name: /delivery/i }).waitFor() },
 ]

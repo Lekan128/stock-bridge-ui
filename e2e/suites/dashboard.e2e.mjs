@@ -112,7 +112,7 @@ const toast = (text) => page.getByRole('status').filter({ hasText: text })
 
 await check('stock health: one bar, well / low / out counts that open the list on that chip', async () => {
   await page.goto(`${UI}/app`)
-  const health = page.locator('section[aria-labelledby="stock-health-heading"]')
+  const health = page.getByRole('region', { name: 'Stock', exact: true })
   await health.getByText('4 active products').waitFor({ timeout: 20000 })
   for (const [key, n] of [['OK', 2], ['LOW', 1], ['OUT', 1]]) {
     await health.locator(`a[data-health="${key}"]`).getByText(String(n), { exact: true }).waitFor()
@@ -186,19 +186,33 @@ await check('an unfinished form on this phone is listed with Continue', async ()
   await page.waitForTimeout(300)
 })
 
-await check('the movements chart: In and Out totals in its legend, and when they were true', async () => {
+await check('a company that records no sales leads with what came in and was used, and when that was true', async () => {
   await page.goto(`${UI}/app`)
-  const legend = page.locator('[data-legend]')
-  await legend.getByText('In', { exact: true }).waitFor({ timeout: 20000 })
-  await legend.getByText(/units$/).first().waitFor()
+  await page.getByRole('region', { name: 'Stock in and out this month' }).locator('[data-stock-used]').waitFor({ timeout: 20000 })
+  await page.getByRole('region', { name: 'Spent this month' }).waitFor()
+  await page.getByRole('region', { name: 'Most used this month' }).waitFor()
+  assert((await page.getByText(/profit/i).count()) === 0, 'profit at a company that records no sales')
   await page.locator('[data-as-of]').getByText(/as of /).waitFor()
   assert((await page.getByText('Stock In Value').count()) === 0, 'the old stat cards are still there')
+})
+
+await check('the same company picks other dates: every money card follows, and This Month brings them back', async () => {
+  await page.getByRole('region', { name: 'Stock in and out this month' }).getByRole('button', { name: 'This Month' }).click()
+  await page.getByRole('button', { name: 'Last Month' }).click()
+  const card = page.getByRole('region', { name: 'Stock in and out', exact: true })
+  await card.getByText('Nothing came in or was used on these dates.').waitFor()
+  await page.getByRole('region', { name: 'Spent', exact: true }).waitFor()
+  await page.getByRole('region', { name: 'Most used', exact: true }).getByText('Nothing used on these dates.').waitFor()
+  await page.screenshot({ path: SHOTS + '1b-last-month.png', fullPage: true })
+  await card.getByRole('button', { name: 'Last Month' }).click()
+  await page.getByRole('button', { name: 'This Month' }).click()
+  await page.getByRole('region', { name: 'Stock in and out this month' }).locator('[data-stock-used]').waitFor()
 })
 
 await check('offline: health and the to-do list still answer from the phone; the chart says it is the saved copy', async () => {
   await context.setOffline(true)
   await page.reload()
-  await page.locator('section[aria-labelledby="stock-health-heading"]').getByText('4 active products').waitFor({ timeout: 20000 })
+  await page.getByRole('region', { name: 'Stock', exact: true }).getByText('4 active products').waitFor({ timeout: 20000 })
   await needRow('Beans (c5)').waitFor()
   await page.locator('[data-as-of]').getByText(/Offline · as of/).waitFor({ timeout: 15000 })
   await page.screenshot({ path: SHOTS + '2-offline.png', fullPage: true })
@@ -208,6 +222,11 @@ await check('offline: health and the to-do list still answer from the phone; the
 await check('phone: names keep their room — Stock in is the "+" alone', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
+  // A phone shows the first four; Beans may be past them by now.
+  await needRow('Salt (c5)').waitFor({ timeout: 20000 })
+  await page.waitForTimeout(1500)
+  const all = needs().getByRole('button', { name: /^See all/ })
+  if (await all.count()) await all.click()
   const button = needRow('Beans (c5)').getByRole('button', { name: 'Stock in Beans (c5)' })
   await button.waitFor({ timeout: 20000 })
   const box = await button.boundingBox()
