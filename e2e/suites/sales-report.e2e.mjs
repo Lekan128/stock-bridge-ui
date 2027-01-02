@@ -224,7 +224,8 @@ await check('the dashboard leads with Sales today, the same figure, compared wit
   const figure = page.getByRole('region', { name: 'Sales', exact: true })
   await figure.locator('[data-sales-today]').getByText(naira(6450)).waitFor()
   await figure.getByText(/3 sales/).first().waitFor()
-  await figure.getByText(/profit/).first().waitFor()
+  // One profit on the dashboard: the Profit card's, which counts everything (owner, 2027-01-02).
+  assert((await figure.getByText(/profit/).count()) === 0, 'a second profit on the Sales card')
   await page.screenshot({ path: SHOTS + '4-dashboard.png' })
   await axeClean(page, 'dashboard with sales')
 })

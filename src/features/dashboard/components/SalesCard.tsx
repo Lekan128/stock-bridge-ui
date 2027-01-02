@@ -16,13 +16,13 @@ const NOW = '#1f56d1' // primary-600
 const BEFORE = '#cbd0d8' // neutral-300
 
 /** How selling is going (owner, 2027-01-01): so far, against the same stretch before; or any dates
- * (owner, 2027-01-02), which the other money cards then follow. Only for VIEW_ANALYTICS. */
+ * (owner, 2027-01-02), which the other money cards then follow. No profit here: the
+ * Profit card has the one that counts everything. Only for VIEW_ANALYTICS. */
 export function SalesCard({ range, onRange, pace }: { range: DateRange; onRange: (range: DateRange) => void; pace: ReturnType<typeof useSalesPace> }) {
   const data = pace.data
   const period = PERIODS.find((one) => one.value === range.preset)
   const days = formatDateRange(range.from, range.to)
   const totals = data?.totals
-  const profit = totals && (totals.profitKnownSalesAmount ?? 0) > 0 && totals.grossProfit != null ? `${formatMoney(totals.grossProfit)} profit` : null
   const best = data?.points.reduce<(typeof data.points)[number] | null>((top, point) => (point.second > (top?.second ?? 0) ? point : top), null)
   const series = data && [
     { name: period?.label ?? days, color: NOW },
@@ -60,7 +60,6 @@ export function SalesCard({ range, onRange, pace }: { range: DateRange; onRange:
           <p className="mt-1 text-sm text-neutral-600 tabular-nums">
             {!period && `${days} · `}
             {totals.saleCount} {totals.saleCount === 1 ? 'sale' : 'sales'}
-            {profit && ` · ${profit}`}
             {data.comparison && (
               <>
                 {' · '}

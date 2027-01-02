@@ -70,7 +70,7 @@ async function shop(label, { bills, view = PHONE }) {
     },
     [owner.tokens.refreshToken, companyId],
   )
-  return { companyId, token, branchId, context, page: await context.newPage() }
+  return { companyId, email: `bills-${unique}@example.com`, token, branchId, context, page: await context.newPage() }
 }
 
 const bar = await shop('Bar', { bills: true })
@@ -78,8 +78,10 @@ const { page } = bar
 const newBill = (on = page) => on.locator('[data-new-bill]').getByRole('button', { name: 'New tab' })
 /** Another phone or laptop signed in as the same owner, with nothing kept from before. */
 async function fresh(view) {
-  const state = await bar.context.storageState()
-  const refresh = state.origins.flatMap((o) => o.localStorage).find((item) => item.name === 'sb.refreshToken')?.value
+  // Its own sign-in: one refresh token used on two phones signs both out.
+  const signedIn = await api('/api/auth/login', { method: 'POST', body: { clientIdentifier: bar.companyId, username: bar.email, password: PASSWORD } })
+  assert(signedIn.status === 200, `sign-in: ${signedIn.status} ${JSON.stringify(signedIn.json)}`)
+  const refresh = signedIn.json.tokens.refreshToken
   const context = await browser.newContext(view)
   await context.addInitScript(
     ([rt, id]) => {
@@ -282,6 +284,121 @@ await check('in quick mode the last products clear the bottom of the phone', asy
   await phone.evaluate((el) => el && el.scrollTo(0, 0), await scroller.elementHandle())
   await phone.screenshot({ path: SHOTS + '7c-quick-bill-top-phone.png' })
   await other.close()
+})
+
+await check('paid first: the tab stays as "Paid · not served yet" until it is served; an old one still shows on Tickets', async () => {
+  const on = await api(`/api/branches/${bar.branchId}/tickets`, { token: bar.token, method: 'PUT', body: { on: true } })
+  assert(on.status < 300, `tickets: ${on.status}`)
+  const floor = psql(`SELECT id FROM areas WHERE branch_id = '${bar.branchId}' AND name = 'Shop floor';`)
+  for (const name of ['Apple', 'Mango']) {
+    const product = psql(`SELECT p.id FROM products p JOIN clients c ON c.id = p.client_id WHERE c.slug = '${bar.companyId}' AND p.name = '${name}';`)
+    const stocked = await api(`/api/products/${product}/stock/stock-in`, { token: bar.token, method: 'POST', body: { quantity: 50, unitPrice: 200, branchId: bar.branchId, areaId: floor } })
+    assert(stocked.status === 200, `stock in ${name}: ${stocked.status} ${JSON.stringify(stocked.json)}`)
+  }
+  const { context: other, page: waiter } = await fresh(PHONE)
+  await waiter.goto(`${UI}/app/sell?till=bills`)
+  await newBill(waiter).click()
+  await waiter.getByLabel('Who is the tab for?').fill('Ada pays first')
+  await waiter.getByRole('button', { name: /Start a tab/ }).click()
+  await waiter.getByRole('list', { name: 'Tap to add' }).getByRole('button', { name: /^Add Mango/ }).click()
+  await waiter.getByRole('button', { name: /^Send 1 item/ }).click()
+  await waiter.getByText('sent, not ready yet').waitFor()
+  const id = psql(`SELECT id FROM bills WHERE name = 'Ada pays first' AND branch_id = '${bar.branchId}';`)
+  psql(`UPDATE tickets SET created_at = now() - interval '25 days' WHERE bill_id = '${id}';`)
+  await waiter.goto(`${UI}/app/tickets`)
+  const card = waiter.getByRole('listitem', { name: 'Ada pays first' })
+  await card.waitFor({ timeout: 30000 })
+  await card.getByText('25 days').waitFor()
+  await waiter.screenshot({ path: SHOTS + '10-old-ticket-phone.png' })
+
+  await waiter.goto(`${UI}/app/sell/bill?id=${id}`)
+  await waiter.getByRole('button', { name: /^Cash/ }).click()
+  await waiter.getByText('Ada pays first paid. It stays on Tabs until it’s served.').waitFor()
+  // The receipt says what's next: what's still to serve, then the next sale.
+  const next = waiter.locator('[data-after-paying]')
+  const toServe = next.getByRole('button', { name: /Ada pays first is not served yet.*not ready yet/ })
+  await toServe.waitFor()
+  await waiter.screenshot({ path: SHOTS + '10b-receipt-next-phone.png', fullPage: true })
+  // On a laptop it's laid out as a counter sale's receipt: the buttons beside it, not a narrow column in the middle.
+  await waiter.setViewportSize(LAPTOP.viewport)
+  const printed = await waiter.getByRole('button', { name: 'Print', exact: true }).boundingBox()
+  const heading = await waiter.getByRole('heading', { name: 'Receipt', exact: true }).boundingBox()
+  assert(printed.x > heading.x + 300, 'the buttons are not beside the receipt on a laptop')
+  await waiter.screenshot({ path: SHOTS + '10d-receipt-laptop.png' })
+  // Opened afresh on another phone, as from the Sales page: it still says what's next.
+  const { context: second, page: again } = await fresh(PHONE)
+  await again.goto(waiter.url())
+  await again.locator('[data-after-paying]').getByRole('button', { name: /is not served yet/ }).waitFor()
+  await second.close()
+  await waiter.setViewportSize(PHONE.viewport)
+  // The kitchen marks it ready: the receipt says so, and it's still there after a refresh.
+  psql(`UPDATE tickets SET ready_at = now() WHERE bill_id = '${id}';`)
+  await waiter.reload()
+  const toTake = next.getByRole('button', { name: /Ada pays first is not served yet.*ready to take/ })
+  await toTake.waitFor()
+  await waiter.screenshot({ path: SHOTS + '10c-receipt-ready-phone.png', fullPage: true })
+  await toTake.click()
+  psql(`UPDATE tickets SET ready_at = NULL WHERE bill_id = '${id}';`)
+  await waiter.locator('[data-paid-to-serve]').waitFor()
+  await waiter.goBack()
+  await next.getByRole('button', { name: 'Next sale' }).click()
+  await waiter.waitForURL(/till=bills/)
+  const row = waiter.locator('[data-bill="Ada pays first"]')
+  await row.getByText('Paid · not served yet').waitFor({ timeout: 30000 })
+  await row.scrollIntoViewIfNeeded()
+  await waiter.screenshot({ path: SHOTS + '11-paid-tab-phone.png' })
+  await row.click()
+  await waiter.locator('[data-paid-to-serve]').waitFor()
+  assert((await waiter.getByRole('button', { name: 'Take Mango off' }).count()) === 0, 'a paid item can be taken off')
+  assert((await waiter.getByRole('button', { name: /^Cash/ }).count()) === 0, 'a paid tab asks for payment')
+  await waiter.screenshot({ path: SHOTS + '12-paid-bill-phone.png' })
+  // They order one more: a new tab, and the paid one is a tap away from it.
+  await waiter.getByRole('list', { name: 'Tap to add' }).getByRole('button', { name: /^Add Apple/ }).click()
+  await waiter.getByRole('button', { name: /^Send 1 item/ }).click()
+  await waiter.getByRole('button', { name: 'An earlier tab is paid, not served yet' }).click()
+  await waiter.getByRole('button', { name: 'All served', exact: true }).click()
+  // A mistaken tap: Undo puts it back, paid and not served; the same inside quick mode, which covers the toasts.
+  await waiter.getByText('Ada pays first served.').waitFor()
+  await waiter.screenshot({ path: SHOTS + '12b-served-undo-phone.png' })
+  await waiter.getByRole('button', { name: 'Undo' }).click()
+  await waiter.getByText('Undone · Ada pays first is not served yet').waitFor()
+  const paidRow = row.filter({ hasText: 'Paid · not served yet' })
+  await paidRow.waitFor()
+  await waiter.goto(`${UI}/app/quick?mode=bills&id=${id}`)
+  await waiter.getByRole('button', { name: 'All served', exact: true }).click()
+  await waiter.locator('[data-just-served]').getByText('Ada pays first served.').waitFor()
+  await waiter.screenshot({ path: SHOTS + '12c-served-undo-quick.png' })
+  await waiter.locator('[data-just-served]').getByRole('button', { name: 'Undo' }).click()
+  await paidRow.waitFor()
+  await waiter.goto(`${UI}/app/sell/bill?id=${id}`)
+  await waiter.getByRole('button', { name: 'All served', exact: true }).click()
+  await waiter.getByText('Ada pays first served.').waitFor()
+  await waiter.getByRole('list', { name: 'Open tabs' }).waitFor()
+  assert((await row.count()) === 1, 'only the new tab should be left')
+  assert((await row.getByText('Paid').count()) === 0, 'the served tab is still listed')
+  await other.close()
+})
+
+await check('a table paid first stays taken until it is served, and new guests can still have a bill', async () => {
+  await api(`/api/branches/${bar.branchId}/tables`, { token: bar.token, method: 'POST', body: { count: 2 } })
+  const { context: other, page: waiter } = await fresh(PHONE)
+  await waiter.goto(`${UI}/app/sell?till=tables`)
+  const first = waiter.locator('[data-table-state]').first()
+  await first.click()
+  await waiter.getByRole('list', { name: 'Tap to add' }).getByRole('button', { name: /^Add Mango/ }).click()
+  await waiter.getByRole('button', { name: /^Send 1 item/ }).click()
+  await waiter.getByRole('button', { name: /^Cash/ }).click()
+  await waiter.getByText('Table 1 paid. It stays on Tables until it’s served.').waitFor()
+  await waiter.goto(`${UI}/app/sell?till=tables`)
+  await first.getByText('Not served yet').waitFor({ timeout: 30000 })
+  await waiter.screenshot({ path: SHOTS + '13-paid-table-phone.png' })
+  await first.click()
+  await waiter.getByText('Anything you add now starts a new bill.').waitFor()
+  await waiter.getByRole('button', { name: 'All served', exact: true }).click()
+  await waiter.getByRole('list', { name: 'Tables' }).waitFor()
+  await waiter.locator('[data-table-state="free"]').nth(1).waitFor()
+  await other.close()
+  psql(`DELETE FROM bills WHERE table_id IN (SELECT id FROM branch_tables WHERE branch_id = '${bar.branchId}'); DELETE FROM branch_tables WHERE branch_id = '${bar.branchId}';`)
 })
 
 await check('a branch with tables: Tables, Bills and Counter side by side; Tables is only the tables', async () => {

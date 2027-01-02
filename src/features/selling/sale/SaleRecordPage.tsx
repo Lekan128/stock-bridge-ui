@@ -12,6 +12,7 @@ import { SaleReceiptCard } from '@/features/selling/sale/SaleReceipt'
 import { salesReportApi } from '@/features/selling/sales/salesReportApi'
 import type { SaleDetail } from '@/features/selling/sales/types'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
+import { AfterPaying, type JustPaid } from '@/features/selling/bills/AfterPaying'
 import { useSellingNav } from '@/features/selling/sellingNav'
 import { isAppError } from '@/types/api'
 
@@ -45,6 +46,7 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
     }
   }, [saleId])
 
+  const justPaid = (location.state as Partial<JustPaid> | null)?.justPaid ?? false
   const permissions = user?.type === 'tenant' ? user.permissions : []
   const canCancelSales = permissions.includes(PERMISSIONS.CANCEL_SALES)
   const own = sale != null && user?.type === 'tenant' && sale.recordedByUserId === user.id
@@ -59,7 +61,8 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+    // A laptop: the receipt on the left, what to do with it on the right, as after a counter sale.
+    <div className={`mx-auto flex w-full max-w-md flex-col gap-4 ${nav.quick ? '' : 'lg:max-w-5xl'}`}>
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -78,7 +81,8 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
       )}
       {!sale && !error && <p className="text-sm text-neutral-500">Loading…</p>}
       {sale && (
-        <>
+        <div className={`flex flex-col gap-4 ${nav.quick ? '' : 'lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-8'}`}>
+          <div className="flex flex-col gap-4">
           {sale.recordedByName && <p className="-mt-2 text-sm text-neutral-600">Recorded by {sale.recordedByName}</p>}
           <CancelStateBox
             sale={sale}
@@ -89,7 +93,10 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
             }}
           />
           <SaleReceiptCard receipt={receiptFromDetail(sale, client?.name ?? 'Sale')} />
+          </div>
+          <div className="flex flex-col gap-4">
           <ReceiptActions receipt={receiptFromDetail(sale, client?.name ?? 'Sale')} />
+          {permissions.includes(PERMISSIONS.STOCK_OUT) && <AfterPaying sale={sale} justPaid={justPaid} />}
           {!settled && (
             <div className="flex justify-center">
               <CancelSalePanel
@@ -104,7 +111,8 @@ export function SaleRecordPage({ id }: { id?: string } = {}) {
               />
             </div>
           )}
-        </>
+          </div>
+        </div>
       )}
     </div>
   )
